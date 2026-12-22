@@ -159,64 +159,77 @@
     </form>
   </div>
 
-  <script type="module">
-    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+  <script>
+  const SUPABASE_URL = 'https://aunhenlliswwaxjcadnv.supabase.co';
+  const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY'; // הדבק כאן את המפתח בתוך הגרשיים
 
-    const SUPABASE_URL = 'https://aunhenlliswwaxjcadnv.supabase.co';
-    const SUPABASE_ANON_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF1bmhlbmxsaXN3d2F4amNhZG52Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NDU3OTAsImV4cCI6MjExMzQyMTc5MH0.Y7HeA1FSQq_2JWkWCaMNYr3ZVuj2gsZl20ddwIV8mic
+  const form = document.getElementById('orderForm');
+  const btn = document.getElementById('submitBtn');
+  const msg = document.getElementById('statusMsg');
 
+  function showMsg(type, text) {
+    msg.className = 'msg ' + type;
+    msg.textContent = text;
+    msg.style.display = 'block';
+  }
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    const form = document.getElementById('orderForm');
-    const btn = document.getElementById('submitBtn');
-    const msg = document.getElementById('statusMsg');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    btn.disabled = true;
+    showMsg('ok', 'שולח הזמנה...');
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      btn.disabled = true;
-      msg.className = 'msg';
-      msg.textContent = '';
+    const priceVal = form.price.value.trim();
+    const orderNotes = form.order_notes.value.trim();
+    const recName = form.recipient_name.value.trim();
+    const recPhone = form.recipient_phone.value.trim();
+    const recAddr = form.recipient_address.value.trim();
+    const greeting = form.greeting.value.trim();
 
-      const priceVal = form.price.value.trim();
-      const orderNotes = form.order_notes.value.trim();
-      const recName = form.recipient_name.value.trim();
-      const recPhone = form.recipient_phone.value.trim();
-      const recAddr = form.recipient_address.value.trim();
-      const greeting = form.greeting.value.trim();
+    const detailsLines = [];
+    if (priceVal) detailsLines.push(`מחיר מגש: ₪${priceVal}`);
+    if (recName) detailsLines.push(`שם המקבל: ${recName}`);
+    if (recPhone) detailsLines.push(`טלפון המקבל: ${recPhone}`);
+    if (recAddr) detailsLines.push(`כתובת למשלוח: ${recAddr}`);
+    if (orderNotes) detailsLines.push(`הערות להזמנה: ${orderNotes}`);
+    if (greeting) detailsLines.push(`ברכה מצורפת:\n${greeting}`);
 
-      // איגוד כל הפרטים המלאים בשדה הערות מסודר כדי שיופיעו מיד במערכת הניהול
-      const detailsLines = [];
-      if (priceVal) detailsLines.push(`מחיר מגש: ₪${priceVal}`);
-      if (recName) detailsLines.push(`שם המקבל: ${recName}`);
-      if (recPhone) detailsLines.push(`טלפון המקבל: ${recPhone}`);
-      if (recAddr) detailsLines.push(`כתובת למשלוח: ${recAddr}`);
-      if (orderNotes) detailsLines.push(`הערות להזמנה: ${orderNotes}`);
-      if (greeting) detailsLines.push(`ברכה מצורפת:\n${greeting}`);
+    const payload = {
+      customer_name: form.customer_name.value.trim(),
+      phone: form.phone.value.trim(),
+      event_date: form.event_date.value,
+      platter_type: form.platter_type.value.trim() || 'מגש פירות מעוצב',
+      notes: detailsLines.join('\n') || null,
+      status: 'הזמנה חדשה (מהאתר)'
+    };
 
-      const payload = {
-        customer_name: form.customer_name.value.trim(),
-        phone: form.phone.value.trim(),
-        event_date: form.event_date.value,
-        platter_type: form.platter_type.value.trim() || 'מגש פירות מעוצב',
-        notes: detailsLines.join('\n') || null,
-        status: 'הזמנה חדשה (מהאתר)',
-        source: 'order_page'
-      };
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/orders`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify(payload)
+      });
 
-      const { error } = await supabase.from('orders').insert([payload]);
-
-      btn.disabled = false;
-      if (error) {
-        console.error(error);
-        msg.className = 'msg err';
-        msg.textContent = 'אירעה שגיאה בשליחה. אפשר לפנות גם ישירות בטלפון 02-5804094.';
+      if (!res.ok) {
+        const errText = await res.text();
+        showMsg('err', `שגיאה בשמירה (${res.status}): ${errText || 'בדוק הרשאות/עמודות ב-Supabase'}`);
+        btn.disabled = false;
         return;
       }
 
       form.reset();
-      msg.className = 'msg ok';
-      msg.textContent = 'ההזמנה התקבלה בהצלחה! נחזור אליך בהקדם לאישור.';
-    });
+      showMsg('ok', 'ההזמנה התקבלה בהצלחה! נחזור אליך בהקדם לאישור.');
+    } catch (err) {
+      showMsg('err', `שגיאת רשת/חסימה: ${err.message || err}`);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
   </script>
 </body>
 </html>
