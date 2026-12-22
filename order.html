@@ -20,10 +20,10 @@
       font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 24px 16px;
+      padding: 20px 14px 40px;
     }
     .wrap {
-      max-width: 540px;
+      max-width: 580px;
       margin: 0 auto;
       background: var(--card);
       border: 1px solid var(--border);
@@ -31,8 +31,24 @@
       padding: 24px;
       box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
     }
-    h1 { margin: 0 0 6px; font-size: 1.45rem; }
-    p.sub { margin: 0 0 20px; color: var(--muted); font-size: 0.95rem; }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; color: var(--accent-dark); }
+    p.sub { margin: 0 0 22px; color: var(--muted); font-size: 0.95rem; }
+    .section-title {
+      margin: 22px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #ecfdf5;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 480px) {
+      .row { grid-template-columns: 1fr; gap: 0; }
+    }
     .field { margin-bottom: 14px; }
     label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.92rem; }
     input, select, textarea {
@@ -44,10 +60,16 @@
       font-family: inherit;
       background: #fff;
     }
-    textarea { min-height: 96px; resize: vertical; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
+    }
+    textarea { min-height: 84px; resize: vertical; }
     button {
       width: 100%;
-      padding: 13px;
+      margin-top: 8px;
+      padding: 14px;
       border: 0;
       border-radius: 12px;
       background: var(--accent);
@@ -72,42 +94,64 @@
 <body>
   <div class="wrap">
     <h1>היופי שבאירוע</h1>
-    <p class="sub">מלאו את פרטי ההזמנה והיא תיקלט ישירות במערכת.</p>
+    <p class="sub">טופס הזמנת מגשי פירות ועיצובים — מלאו את הפרטים ונחזור אליכם לאישור.</p>
 
     <form id="orderForm">
-      <div class="field">
-        <label for="customer_name">שם מלא *</label>
-        <input id="customer_name" name="customer_name" required />
+      <div class="section-title">פרטי המזמין</div>
+      <div class="row">
+        <div class="field">
+          <label for="customer_name">שם המזמין *</label>
+          <input id="customer_name" name="customer_name" required />
+        </div>
+        <div class="field">
+          <label for="phone">פלאפון המזמין *</label>
+          <input id="phone" name="phone" type="tel" required />
+        </div>
+      </div>
+
+      <div class="section-title">פרטי ההזמנה</div>
+      <div class="row">
+        <div class="field">
+          <label for="event_date">תאריך אירוע / משלוח *</label>
+          <input id="event_date" name="event_date" type="date" required />
+        </div>
+        <div class="field">
+          <label for="price">מחיר מגש מבוקש (₪)</label>
+          <input id="price" name="price" type="number" min="0" placeholder="לדוגמה: 350" />
+        </div>
       </div>
 
       <div class="field">
-        <label for="phone">טלפון / וואטסאפ *</label>
-        <input id="phone" name="phone" type="tel" required />
+        <label for="platter_type">פירוט ההזמנה / סוג מגש</label>
+        <input id="platter_type" name="platter_type" placeholder="לדוגמה: מגש פירות עגול גדול, עיצוב לבר מצווה..." />
       </div>
 
       <div class="field">
-        <label for="email">אימייל (אופציונלי)</label>
-        <input id="email" name="email" type="email" />
+        <label for="order_notes">הערות להזמנה (כשרות, שעת אספקה, אלרגיות וכו')</label>
+        <textarea id="order_notes" name="order_notes"></textarea>
+      </div>
+
+      <div class="section-title">פרטי המקבל ומשלוח</div>
+      <div class="row">
+        <div class="field">
+          <label for="recipient_name">שם המקבל</label>
+          <input id="recipient_name" name="recipient_name" />
+        </div>
+        <div class="field">
+          <label for="recipient_phone">טלפון המקבל</label>
+          <input id="recipient_phone" name="recipient_phone" type="tel" />
+        </div>
       </div>
 
       <div class="field">
-        <label for="event_date">תאריך אירוע / יעד *</label>
-        <input id="event_date" name="event_date" type="date" required />
+        <label for="recipient_address">כתובת מלאה למשלוח (עיר, רחוב, בית, דירה, קומה)</label>
+        <input id="recipient_address" name="recipient_address" />
       </div>
 
+      <div class="section-title">ברכה למצורף</div>
       <div class="field">
-        <label for="platter_type">סוג מגש / עיצוב</label>
-        <select id="platter_type" name="platter_type">
-          <option value="מגש פירות מעוצב">מגש פירות מעוצב</option>
-          <option value="שולחן שוק / אירוע">שולחן שוק / אירוע</option>
-          <option value="מארז מתנה">מארז מתנה</option>
-          <option value="אחר">אחר</option>
-        </select>
-      </div>
-
-      <div class="field">
-        <label for="notes">הערות, כשרות מיוחדת או בקשות</label>
-        <textarea id="notes" name="notes"></textarea>
+        <label for="greeting">נוסח הברכה (אם יש)</label>
+        <textarea id="greeting" name="greeting" placeholder="כתבו כאן את נוסח הברכה שנצרף למגש..."></textarea>
       </div>
 
       <button id="submitBtn" type="submit">שליחת הזמנה</button>
@@ -119,8 +163,8 @@
     import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
     const SUPABASE_URL = 'https://aunhenlliswwaxjcadnv.supabase.co';
-    // החלף ל-Publishable / anon key של הפרויקט שלך
-    const SUPABASE_ANON_KEY =eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF1bmhlbmxsaXN3d2F4amNhZG52Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NDU3OTAsImV4cCI6MjExMzQyMTc5MH0.Y7HeA1FSQq_2JWkWCaMNYr3ZVuj2gsZl20ddwIV8mic
+    const SUPABASE_ANON_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF1bmhlbmxsaXN3d2F4amNhZG52Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NDU3OTAsImV4cCI6MjExMzQyMTc5MH0.Y7HeA1FSQq_2JWkWCaMNYr3ZVuj2gsZl20ddwIV8mic
+
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const form = document.getElementById('orderForm');
@@ -133,13 +177,28 @@
       msg.className = 'msg';
       msg.textContent = '';
 
+      const priceVal = form.price.value.trim();
+      const orderNotes = form.order_notes.value.trim();
+      const recName = form.recipient_name.value.trim();
+      const recPhone = form.recipient_phone.value.trim();
+      const recAddr = form.recipient_address.value.trim();
+      const greeting = form.greeting.value.trim();
+
+      // איגוד כל הפרטים המלאים בשדה הערות מסודר כדי שיופיעו מיד במערכת הניהול
+      const detailsLines = [];
+      if (priceVal) detailsLines.push(`מחיר מגש: ₪${priceVal}`);
+      if (recName) detailsLines.push(`שם המקבל: ${recName}`);
+      if (recPhone) detailsLines.push(`טלפון המקבל: ${recPhone}`);
+      if (recAddr) detailsLines.push(`כתובת למשלוח: ${recAddr}`);
+      if (orderNotes) detailsLines.push(`הערות להזמנה: ${orderNotes}`);
+      if (greeting) detailsLines.push(`ברכה מצורפת:\n${greeting}`);
+
       const payload = {
         customer_name: form.customer_name.value.trim(),
         phone: form.phone.value.trim(),
-        email: form.email.value.trim() || null,
         event_date: form.event_date.value,
-        platter_type: form.platter_type.value,
-        notes: form.notes.value.trim() || null,
+        platter_type: form.platter_type.value.trim() || 'מגש פירות מעוצב',
+        notes: detailsLines.join('\n') || null,
         status: 'הזמנה חדשה (מהאתר)',
         source: 'order_page'
       };
@@ -148,6 +207,7 @@
 
       btn.disabled = false;
       if (error) {
+        console.error(error);
         msg.className = 'msg err';
         msg.textContent = 'אירעה שגיאה בשליחה. אפשר לפנות גם ישירות בטלפון 02-5804094.';
         return;
