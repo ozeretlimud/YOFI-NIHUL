@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>הזמנה חדשה — היופי שבאירוע</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --accent: #059669;
+      --accent-dark: #047857;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 16px;
+    }
+    .wrap {
+      max-width: 540px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.45rem; }
+    p.sub { margin: 0 0 20px; color: var(--muted); font-size: 0.95rem; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.92rem; }
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      font-family: inherit;
+      background: #fff;
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    button {
+      width: 100%;
+      padding: 13px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-dark); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .msg {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      display: none;
+      font-size: 0.95rem;
+    }
+    .msg.ok { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .msg.err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>היופי שבאירוע</h1>
+    <p class="sub">מלאו את פרטי ההזמנה והיא תיקלט ישירות במערכת.</p>
+
+    <form id="orderForm">
+      <div class="field">
+        <label for="customer_name">שם מלא *</label>
+        <input id="customer_name" name="customer_name" required />
+      </div>
+
+      <div class="field">
+        <label for="phone">טלפון / וואטסאפ *</label>
+        <input id="phone" name="phone" type="tel" required />
+      </div>
+
+      <div class="field">
+        <label for="email">אימייל (אופציונלי)</label>
+        <input id="email" name="email" type="email" />
+      </div>
+
+      <div class="field">
+        <label for="event_date">תאריך אירוע / יעד *</label>
+        <input id="event_date" name="event_date" type="date" required />
+      </div>
+
+      <div class="field">
+        <label for="platter_type">סוג מגש / עיצוב</label>
+        <select id="platter_type" name="platter_type">
+          <option value="מגש פירות מעוצב">מגש פירות מעוצב</option>
+          <option value="שולחן שוק / אירוע">שולחן שוק / אירוע</option>
+          <option value="מארז מתנה">מארז מתנה</option>
+          <option value="אחר">אחר</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="notes">הערות, כשרות מיוחדת או בקשות</label>
+        <textarea id="notes" name="notes"></textarea>
+      </div>
+
+      <button id="submitBtn" type="submit">שליחת הזמנה</button>
+      <div id="statusMsg" class="msg"></div>
+    </form>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    const SUPABASE_URL = 'https://aunhenlliswwaxjcadnv.supabase.co';
+    // החלף ל-Publishable / anon key של הפרויקט שלך
+    const SUPABASE_ANON_KEY =sb_publishable_FUtrULxRGiLGFd3UKg5j-A_i8f-ToB8
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const form = document.getElementById('orderForm');
+    const btn = document.getElementById('submitBtn');
+    const msg = document.getElementById('statusMsg');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      msg.className = 'msg';
+      msg.textContent = '';
+
+      const payload = {
+        customer_name: form.customer_name.value.trim(),
+        phone: form.phone.value.trim(),
+        email: form.email.value.trim() || null,
+        event_date: form.event_date.value,
+        platter_type: form.platter_type.value,
+        notes: form.notes.value.trim() || null,
+        status: 'הזמנה חדשה (מהאתר)',
+        source: 'order_page'
+      };
+
+      const { error } = await supabase.from('orders').insert([payload]);
+
+      btn.disabled = false;
+      if (error) {
+        msg.className = 'msg err';
+        msg.textContent = 'אירעה שגיאה בשליחה. אפשר לפנות גם ישירות בטלפון 02-5804094.';
+        return;
+      }
+
+      form.reset();
+      msg.className = 'msg ok';
+      msg.textContent = 'ההזמנה התקבלה בהצלחה! נחזור אליך בהקדם לאישור.';
+    });
+  </script>
+</body>
+</html>
