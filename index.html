@@ -1110,33 +1110,48 @@
     }
 
     function timeToMinutes(val) {
-      if (!val) return -1;
+      if (!val) return 99999;
       const m = String(val).match(/(\d{1,2}):(\d{2})/);
-      if (!m) return -1;
+      if (!m) return 99999;
       return Number(m[1]) * 60 + Number(m[2]);
     }
 
-    function getPrepMinutesDesc(order, prepLeadMinutes = 120) {
+    function getPrepMinutes(order, prepLeadMinutes = 120) {
       const explicitPrep = order?.prepTime || order?.prep_time;
       if (explicitPrep) {
         return timeToMinutes(explicitPrep);
       }
       const targetMin = timeToMinutes(order?.time || order?.target_time);
-      if (targetMin < 0) return -1;
+      if (targetMin >= 99999) return 99999;
       return Math.max(0, targetMin - prepLeadMinutes);
     }
 
-    function sortOrdersByPrepDesc(list) {
+    function getStatusBucket(status) {
+      if (status === 'new' || status === 'in_prep') return 0; // צריך להכין כעת
+      if (status === 'ready') return 1; // מוכן וממתין ליציאה
+      if (status === 'handed_to_courier') return 2; // יצא עם שליח
+      if (status === 'delivered') return 3; // נמסר ללקוח
+      return 0;
+    }
+
+    function sortOrdersForPrepQueue(list) {
       return [...list].sort((a, b) => {
-        const diff = getPrepMinutesDesc(b) - getPrepMinutesDesc(a);
-        if (diff !== 0) return diff;
-        return Number(b.id || 0) - Number(a.id || 0);
+        const bucketDiff = getStatusBucket(a.status) - getStatusBucket(b.status);
+        if (bucketDiff !== 0) return bucketDiff;
+
+        const prepDiff = getPrepMinutes(a) - getPrepMinutes(b);
+        if (prepDiff !== 0) return prepDiff;
+
+        const timeDiff = timeToMinutes(a.time || a.target_time) - timeToMinutes(b.time || b.target_time);
+        if (timeDiff !== 0) return timeDiff;
+
+        return Number(a.id || 0) - Number(b.id || 0);
       });
     }
 
     function formatPrepTimeLabel(order) {
-      const mins = getPrepMinutesDesc(order);
-      if (mins < 0) return '';
+      const mins = getPrepMinutes(order);
+      if (mins >= 99999) return '';
       const h = String(Math.floor(mins / 60)).padStart(2, '0');
       const m = String(mins % 60).padStart(2, '0');
       return `${h}:${m}`;
@@ -1147,17 +1162,17 @@
       const tomorrowIso = getLocalDateIso(1);
       const pendingOrders = orders.filter(isPendingSiteOrder);
       const confirmedOrders = orders.filter(o => !isPendingSiteOrder(o));
-      const todayOrders = sortOrdersByPrepDesc(confirmedOrders.filter(o => (o.targetDate || todayIso) === todayIso));
-      const tomorrowOrders = sortOrdersByPrepDesc(confirmedOrders.filter(o => o.targetDate === tomorrowIso));
-      const unpaidOrders = confirmedOrders.filter(o => getBalance(o) > 0);
+      const todayOrders = sortOrdersForPrepQueue(confirmedOrders.filter(o => (o.targetDate || todayIso) === todayIso));
+      const tomorrowOrders = sortOrdersForPrepQueue(confirmedOrders.filter(o => o.targetDate === tomorrowIso));
+      const unpaidOrders = sortOrdersForPrepQueue(confirmedOrders.filter(o => getBalance(o) > 0));
       const filterDate = document.getElementById('filter-date-input')?.value || '';
-      let list = confirmedOrders;
-      if (activeTab === 'pending') list = sortOrdersByPrepDesc(pendingOrders);
+      let list = sortOrdersForPrepQueue(confirmedOrders);
+      if (activeTab === 'pending') list = sortOrdersForPrepQueue(pendingOrders);
       else if (activeTab === 'today') list = todayOrders;
       else if (activeTab === 'tomorrow') list = tomorrowOrders;
       else if (activeTab === 'unpaid') list = unpaidOrders;
       else if (activeTab === 'all' && filterDate) {
-        list = sortOrdersByPrepDesc(confirmedOrders.filter(o => (o.targetDate || todayIso) === filterDate));
+        list = sortOrdersForPrepQueue(confirmedOrders.filter(o => (o.targetDate || todayIso) === filterDate));
       }
       const missingPhotos = list.filter(o => !o.photoUrl && o.status !== 'new');
       const totalBalance = unpaidOrders.reduce((s, o) => s + Math.max(0, getBalance(o)), 0);
