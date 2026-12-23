@@ -23,7 +23,7 @@
       padding: 20px 14px 40px;
     }
     .wrap {
-      max-width: 580px;
+      max-width: 600px;
       margin: 0 auto;
       background: var(--card);
       border: 1px solid var(--border);
@@ -66,6 +66,44 @@
       box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
     }
     textarea { min-height: 84px; resize: vertical; }
+    .toggle-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .toggle-option {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .toggle-option input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .toggle-option.active {
+      border-color: var(--accent);
+      background: #ecfdf5;
+      color: var(--accent-dark);
+    }
+    .delivery-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 14px 2px;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .delivery-box.show { display: block; }
     button {
       width: 100%;
       margin-top: 8px;
@@ -102,9 +140,10 @@
 <body>
   <div class="wrap">
     <h1>היופי שבאירוע</h1>
-    <p class="sub">טופס הזמנת מגשי פירות ועיצובים — מלאו את הפרטים ונחזור אליכם לאישור.</p>
+    <p class="sub">טופס הזמנה — מלאו את הפרטים ונחזור אליכם לאישור.</p>
 
     <form id="orderForm">
+      <!-- פרטי המזמין -->
       <div class="section-title">פרטי המזמין</div>
       <div class="row">
         <div class="field">
@@ -112,54 +151,77 @@
           <input id="customer_name" name="customer_name" required />
         </div>
         <div class="field">
-          <label for="phone">פלאפון המזמין *</label>
+          <label for="phone">טלפון מזמין *</label>
           <input id="phone" name="phone" type="tel" required />
         </div>
       </div>
+      <div class="field">
+        <label for="email">מייל (אופציונלי)</label>
+        <input id="email" name="email" type="email" placeholder="name@example.com" />
+      </div>
 
-      <div class="section-title">פרטי ההזמנה</div>
+      <!-- פרטי משלוח / איסוף -->
+      <div class="section-title">פרטי קבלת ההזמנה</div>
+      <div class="toggle-group">
+        <label class="toggle-option active" id="optPickup">
+          <input type="radio" name="delivery_type" value="איסוף עצמי" checked />
+          איסוף עצמי
+        </label>
+        <label class="toggle-option" id="optDelivery">
+          <input type="radio" name="delivery_type" value="משלוח" />
+          משלוח
+        </label>
+      </div>
+
+      <div id="deliveryFields" class="delivery-box">
+        <div class="row">
+          <div class="field">
+            <label for="recipient_name">שם המקבל *</label>
+            <input id="recipient_name" name="recipient_name" />
+          </div>
+          <div class="field">
+            <label for="recipient_phone">טלפון המקבל *</label>
+            <input id="recipient_phone" name="recipient_phone" type="tel" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="recipient_address">כתובת מלאה למשלוח (עיר, רחוב, בית, דירה, קומה) *</label>
+          <input id="recipient_address" name="recipient_address" />
+        </div>
+      </div>
+
+      <!-- מועד ומחיר -->
+      <div class="section-title">תאריך, שעה ומחיר</div>
       <div class="row">
         <div class="field">
-          <label for="event_date">תאריך אירוע / משלוח *</label>
+          <label for="event_date">תאריך יעד *</label>
           <input id="event_date" name="event_date" type="date" required />
         </div>
         <div class="field">
-          <label for="price">מחיר מגש מבוקש (₪)</label>
-          <input id="price" name="price" type="number" min="0" placeholder="לדוגמה: 350" />
+          <label for="target_time">שעת יעד</label>
+          <input id="target_time" name="target_time" type="time" />
         </div>
       </div>
-
       <div class="field">
-        <label for="platter_type">פירוט ההזמנה / סוג מגש</label>
-        <input id="platter_type" name="platter_type" placeholder="לדוגמה: מגש פירות עגול גדול, עיצוב לבר מצווה..." />
+        <label for="requested_price">מחיר מבוקש (₪)</label>
+        <input id="requested_price" name="requested_price" type="number" min="0" placeholder="לדוגמה: 350" />
+      </div>
+
+      <!-- מהות ההזמנה, ברכה והערות -->
+      <div class="section-title">פרטי ההזמנה</div>
+      <div class="field">
+        <label for="platter_type">מהות ההזמנה *</label>
+        <textarea id="platter_type" name="platter_type" required placeholder="לדוגמה: מגש פירות עגול גדול, עיצוב לבר מצווה, סגנון מועדף..."></textarea>
       </div>
 
       <div class="field">
-        <label for="order_notes">הערות להזמנה (כשרות, שעת אספקה, אלרגיות וכו')</label>
-        <textarea id="order_notes" name="order_notes"></textarea>
-      </div>
-
-      <div class="section-title">פרטי המקבל ומשלוח</div>
-      <div class="row">
-        <div class="field">
-          <label for="recipient_name">שם המקבל</label>
-          <input id="recipient_name" name="recipient_name" />
-        </div>
-        <div class="field">
-          <label for="recipient_phone">טלפון המקבל</label>
-          <input id="recipient_phone" name="recipient_phone" type="tel" />
-        </div>
-      </div>
-
-      <div class="field">
-        <label for="recipient_address">כתובת מלאה למשלוח (עיר, רחוב, בית, דירה, קומה)</label>
-        <input id="recipient_address" name="recipient_address" />
-      </div>
-
-      <div class="section-title">ברכה למצורף</div>
-      <div class="field">
-        <label for="greeting">נוסח הברכה (אם יש)</label>
+        <label for="greeting">דף ברכה (אם יש)</label>
         <textarea id="greeting" name="greeting" placeholder="כתבו כאן את נוסח הברכה שנצרף למגש..."></textarea>
+      </div>
+
+      <div class="field">
+        <label for="notes">הערות / כשרות / אלרגיות</label>
+        <textarea id="notes" name="notes" placeholder="בקשות מיוחדות, רגישויות לפירות מסוימים, הערות לשליח..."></textarea>
       </div>
 
       <button id="submitBtn" type="submit">שליחת הזמנה</button>
@@ -176,6 +238,14 @@
     const btn = document.getElementById('submitBtn');
     const msg = document.getElementById('statusMsg');
     const copyBtn = document.getElementById('copyFallbackBtn');
+
+    const optPickup = document.getElementById('optPickup');
+    const optDelivery = document.getElementById('optDelivery');
+    const deliveryFields = document.getElementById('deliveryFields');
+    const recNameInput = document.getElementById('recipient_name');
+    const recPhoneInput = document.getElementById('recipient_phone');
+    const recAddrInput = document.getElementById('recipient_address');
+
     let lastSummary = '';
 
     function showMsg(type, text) {
@@ -183,6 +253,24 @@
       msg.textContent = text;
       msg.style.display = 'block';
     }
+
+    function updateDeliveryUI() {
+      const selected = form.querySelector('input[name="delivery_type"]:checked').value;
+      const isDelivery = selected === 'משלוח';
+
+      optPickup.classList.toggle('active', !isDelivery);
+      optDelivery.classList.toggle('active', isDelivery);
+      deliveryFields.classList.toggle('show', isDelivery);
+
+      recNameInput.required = isDelivery;
+      recPhoneInput.required = isDelivery;
+      recAddrInput.required = isDelivery;
+    }
+
+    form.querySelectorAll('input[name="delivery_type"]').forEach((radio) => {
+      radio.addEventListener('change', updateDeliveryUI);
+    });
+    updateDeliveryUI();
 
     window.addEventListener('error', (event) => {
       showMsg('err', 'שגיאת סקריפט בדף: ' + (event.message || 'לא ידועה'));
@@ -204,39 +292,52 @@
       copyBtn.style.display = 'none';
       showMsg('ok', 'שולח הזמנה...');
 
+      const deliveryType = form.querySelector('input[name="delivery_type"]:checked').value;
+      const isDelivery = deliveryType === 'משלוח';
+
       const customerName = form.customer_name.value.trim();
       const phone = form.phone.value.trim();
+      const email = form.email.value.trim() || null;
       const eventDate = form.event_date.value;
-      const priceVal = form.price.value.trim();
-      const platterType = form.platter_type.value.trim() || 'מגש פירות מעוצב';
-      const orderNotes = form.order_notes.value.trim();
-      const recName = form.recipient_name.value.trim();
-      const recPhone = form.recipient_phone.value.trim();
-      const recAddr = form.recipient_address.value.trim();
-      const greeting = form.greeting.value.trim();
+      const targetTime = form.target_time.value || null;
+      const priceVal = form.requested_price.value.trim();
+      const requestedPrice = priceVal ? Number(priceVal) : null;
+      const platterType = form.platter_type.value.trim();
+      const greeting = form.greeting.value.trim() || null;
+      const notes = form.notes.value.trim() || null;
 
-      const detailsLines = [];
-      if (priceVal) detailsLines.push(`מחיר מגש: ₪${priceVal}`);
-      if (recName) detailsLines.push(`שם המקבל: ${recName}`);
-      if (recPhone) detailsLines.push(`טלפון המקבל: ${recPhone}`);
-      if (recAddr) detailsLines.push(`כתובת למשלוח: ${recAddr}`);
-      if (orderNotes) detailsLines.push(`הערות להזמנה: ${orderNotes}`);
-      if (greeting) detailsLines.push(`ברכה מצורפת:\n${greeting}`);
+      const recName = isDelivery ? recNameInput.value.trim() : null;
+      const recPhone = isDelivery ? recPhoneInput.value.trim() : null;
+      const recAddr = isDelivery ? recAddrInput.value.trim() : null;
 
-      lastSummary = [
+      const summaryLines = [
         'הזמנה חדשה — היופי שבאירוע',
         `מזמין: ${customerName} (${phone})`,
-        `תאריך: ${eventDate}`,
-        `סוג/פירוט: ${platterType}`,
-        ...detailsLines
-      ].join('\n');
+        email ? `מייל: ${email}` : null,
+        `סוג קבלה: ${deliveryType}`,
+        isDelivery ? `מקבל: ${recName} (${recPhone}) | כתובת: ${recAddr}` : null,
+        `תאריך יעד: ${eventDate}${targetTime ? ' | שעה: ' + targetTime : ''}`,
+        requestedPrice !== null ? `מחיר מבוקש: ₪${requestedPrice}` : null,
+        `מהות ההזמנה: ${platterType}`,
+        greeting ? `ברכה:\n${greeting}` : null,
+        notes ? `הערות/כשרות/אלרגיות: ${notes}` : null
+      ].filter(Boolean);
+      lastSummary = summaryLines.join('\n');
 
       const payload = {
         customer_name: customerName,
         phone: phone,
+        email: email,
+        delivery_type: deliveryType,
+        recipient_name: recName,
+        recipient_address: recAddr,
+        recipient_phone: recPhone,
         event_date: eventDate,
+        target_time: targetTime,
+        requested_price: requestedPrice,
         platter_type: platterType,
-        notes: detailsLines.join('\n') || null,
+        greeting: greeting,
+        notes: notes,
         status: 'הזמנה חדשה (מהאתר)'
       };
 
@@ -261,6 +362,7 @@
         }
 
         form.reset();
+        updateDeliveryUI();
         showMsg('ok', 'ההזמנה התקבלה בהצלחה! נחזור אליך בהקדם לאישור.');
       } catch (err) {
         showMsg('err', `שגיאת רשת/חסימה: ${err.message || err}`);
