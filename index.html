@@ -13,6 +13,7 @@
     /* הדפסת פתקית קטנה לשליח או דף מרוכז יומי (ללא דף ברכה) */
     #print-slip { display: none; }
     @media print {
+      body { min-height: auto !important; padding: 0 !important; margin: 0 !important; background: #fff !important; }
       body * { visibility: hidden !important; }
       #print-slip, #print-slip * { visibility: visible !important; }
       #print-slip {
@@ -27,6 +28,9 @@
         color: #000;
         font-size: 11pt;
         line-height: 1.35;
+      }
+      body.printing-grid > *:not(#print-slip), body:has(#print-slip.print-grid-mode) > *:not(#print-slip) {
+        display: none !important;
       }
       #print-slip.print-grid-mode {
         position: static !important;
@@ -986,6 +990,7 @@
       if (!order) return;
       const slipEl = document.getElementById('print-slip');
       slipEl.classList.remove('print-grid-mode');
+      document.body.classList.remove('printing-grid');
       const recipientFamily = order.recipientFamily || order.customer;
       const recipientPhone = order.recipientPhone || order.phone || '—';
       const address = order.address || 'איסוף עצמי';
@@ -1023,6 +1028,7 @@
 
       const slipEl = document.getElementById('print-slip');
       slipEl.classList.add('print-grid-mode');
+      document.body.classList.add('printing-grid');
 
       const cardsHtml = dayOrders.map(order => {
         const recipientFamily = order.recipientFamily || order.customer;
