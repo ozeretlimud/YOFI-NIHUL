@@ -1,28 +1,156 @@
-import os, docx
-
-print("Files in cwd:", os.listdir('.'))
-
-def load_base_html():
-    for fname in ['index-v4.html', 'index-v3.html', 'index-v2.html']:
-        if os.path.exists(fname):
-            with open(fname, 'r', encoding='utf-8') as f:
-                return f.read(), fname
-    doc = docx.Document('ניהול.docx')
-    html = '\n'.join([p.text for p in doc.paragraphs if p.text.strip()])
-    if not html.strip():
-        parts = []
-        for t in doc.tables:
-            for r in t.rows:
-                for c in r.cells:
-                    parts.append(c.text)
-        html = '\n'.join(parts)
-    return html, 'ניהול.docx'
-
-html, src = load_base_html()
-print("Loaded from:", src, "len:", len(html))
-
-# Add search bar right above KPI strip / inside main
-search_bar_html = '''      <!-- Search Bar by Customer / Phone / Recipient / Order ID -->
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+ <link rel="manifest" href="./manifest.json" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>היופי שבאירוע - מערכת ניהול הזמנות</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Heebo', sans-serif; }
+    /* הדפסת פתקית קטנה לשליח (ללא דף ברכה) */
+    #print-slip { display: none; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-slip, #print-slip * { visibility: visible !important; }
+      #print-slip {
+        display: block !important;
+        position: fixed;
+        inset: 0;
+        width: 80mm;
+        max-width: 100%;
+        padding: 4mm;
+        margin: 0 auto;
+        background: #fff;
+        color: #000;
+        font-size: 11pt;
+        line-height: 1.35;
+      }
+      @page { margin: 3mm; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-24">
+  <!-- Auth Gate Screen -->
+  <div id="auth-gate" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-sm">
+      <h1 class="text-xl font-bold text-slate-900">היופי שבאירוע — כניסה למערכת</h1>
+      <p class="text-xs text-slate-500 mt-1 mb-5">התחברו עם האימייל והסיסמה שהוגדרו עבורכם לגישה להזמנות, תשלומים ותמונות.</p>
+      <div id="auth-connection-fields" class="hidden space-y-3 text-sm mb-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Supabase URL</label>
+          <input id="auth-sb-url" type="url" placeholder="https://xxxx.supabase.co" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Supabase Anon / Publishable Key</label>
+          <input id="auth-sb-key" type="password" placeholder="sb_publishable_... / eyJ..." class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white" />
+        </div>
+      </div>
+      <div class="flex justify-end mb-2">
+        <button type="button" onclick="toggleAuthConnectionFields()" class="text-xs text-slate-500 hover:text-slate-800 underline">
+          הגדרות חיבור
+        </button>
+      </div>
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">אימייל</label>
+          <input id="auth-email" type="email" placeholder="name@example.com" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">סיסמה (אופציונלי אם משתמשים ב-Magic Link)</label>
+          <input id="auth-password" type="password" placeholder="••••••••" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+        </div>
+      </div>
+      <div id="auth-feedback" class="hidden mt-3 text-xs rounded-lg p-2.5 bg-slate-100 text-slate-700"></div>
+      <div class="flex flex-col gap-2 mt-5">
+        <button onclick="signInWithPassword()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg text-sm font-medium">
+          כניסה עם סיסמה
+        </button>
+        <button onclick="sendMagicLink()" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 py-2 rounded-lg text-sm font-medium">
+          שלח קישור התחברות למייל (Magic Link)
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- Main App Shell (Hidden until authenticated) -->
+  <div id="app-shell" class="hidden">
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+      <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg font-bold text-slate-900">היופי שבאירוע — ניהול הזמנות</h1>
+            <span id="sync-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">ממתין</span>
+            <span id="user-email-badge" class="text-[11px] text-slate-500"></span>
+          </div>
+          <p class="text-xs text-slate-500">תאריכי יעד, התראות הכנה יומיות, שליחים, נמענים, צילום יציאה מאובטח, יתרות וייצוא</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="openEditModal(null)" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-3 py-2 rounded-lg shadow-sm transition">
+            + הזמנה חדשה
+          </button>
+          <button onclick="openIntakeModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-3 py-2 rounded-lg shadow-sm transition">
+            + קליטה (AI)
+          </button>
+          <button onclick="requestNotificationPermissionManual()" class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-sm font-medium px-3 py-2 rounded-lg transition">
+            🔔 התראות
+          </button>
+          <button onclick="exportOrdersCSV()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-sm font-medium px-3 py-2 rounded-lg transition">
+            CSV הזמנות
+          </button>
+          <button onclick="exportPaymentsCSV()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-sm font-medium px-3 py-2 rounded-lg transition">
+            CSV תשלומים
+          </button>
+          <a href="https://www.ezcount.co.il/" target="_blank" rel="noopener" class="bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-sm font-medium px-3 py-2 rounded-lg transition">
+            🧾 איזיקאונט
+          </a>
+          <button onclick="signOutApp()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-medium px-3 py-2 rounded-lg transition">
+            התנתק
+          </button>
+        </div>
+      </div>
+      <!-- Navigation Tabs -->
+      <div class="max-w-5xl mx-auto px-4 flex flex-wrap gap-4 text-sm font-medium border-t border-slate-100">
+        <button id="tab-today" onclick="switchTab('today')" class="py-2.5 border-b-2 border-emerald-600 text-emerald-700">
+          היום (<span id="count-today">0</span>)
+        </button>
+        <button id="tab-tomorrow" onclick="switchTab('tomorrow')" class="py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-700">
+          מחר (<span id="count-tomorrow">0</span>)
+        </button>
+        <button id="tab-unpaid" onclick="switchTab('unpaid')" class="py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-700">
+          ממתינים לגבייה (<span id="count-unpaid">0</span>)
+        </button>
+        <button id="tab-all" onclick="switchTab('all')" class="py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-700">
+          כל ההזמנות (<span id="count-all">0</span>)
+        </button>
+        <button id="tab-pending" onclick="switchTab('pending')" class="py-2.5 border-b-2 border-transparent text-amber-700 hover:text-amber-800 flex items-center gap-1.5">
+          ממתינות לאישור (<span id="count-pending" class="text-[11px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold">0</span>)
+        </button>
+      </div>
+    </header>
+    <!-- Main Content -->
+    <main class="max-w-5xl mx-auto px-4 py-4">
+      <!-- Daily Prep Alert Banner -->
+      <div id="daily-alert-banner" class="hidden mb-4 bg-amber-50 border border-amber-300 text-amber-950 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="text-sm">
+          <strong class="font-bold">⏰ תזכורת הכנות להיום:</strong>
+          <span id="daily-alert-text"></span>
+        </div>
+        <button onclick="dismissDailyAlert()" class="text-xs bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg">
+          סגור תזכורת
+        </button>
+      </div>
+      <!-- Overdue Orders Banner -->
+      <div id="overdue-alert-banner" class="hidden mb-4 bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div>
+          <strong>⚠️ הזמנות מתאריכים קודמים שטרם נמסרו:</strong>
+          <span id="overdue-alert-text"></span>
+        </div>
+        <button onclick="switchTab('all')" class="underline font-semibold">הצג הכל</button>
+      </div>
+      <!-- Search Bar by Customer / Phone / Recipient / Order ID -->
       <div class="mb-4 bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center gap-2">
         <div class="relative flex-1 min-w-[220px]">
           <input
@@ -52,14 +180,1014 @@ search_bar_html = '''      <!-- Search Bar by Customer / Phone / Recipient / Ord
       </div>
       <!-- Customer Matches Summary Bar (shown when searching) -->
       <div id="customer-match-bar" class="hidden mb-4 bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 text-xs text-indigo-950"></div>
-'''
+      <!-- Summary KPI Strip -->
+      <div class="grid grid-cols-3 gap-3 mb-4">
+        <div class="bg-white p-3 rounded-xl border border-slate-200">
+          <div class="text-xs text-slate-500">הזמנות בתצוגה</div>
+          <div id="kpi-active" class="text-xl font-bold text-slate-900">0</div>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-slate-200">
+          <div class="text-xs text-slate-500">סך יתרות פתוחות</div>
+          <div id="kpi-balance" class="text-xl font-bold text-rose-600">₪0</div>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-slate-200">
+          <div class="text-xs text-slate-500">חסרה תמונת יציאה</div>
+          <div id="kpi-photos" class="text-xl font-bold text-amber-600">0</div>
+        </div>
+      </div>
+      <!-- Optional Date Filter in "All" Tab -->
+      <div id="all-date-filter-bar" class="hidden mb-3 flex flex-wrap items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 text-xs">
+        <span class="font-medium text-slate-700">סינון לפי תאריך:</span>
+        <input id="filter-date-input" type="date" onchange="render()" class="border border-slate-300 rounded-lg px-2.5 py-1 bg-white" />
+        <button onclick="clearDateFilter()" class="text-slate-600 hover:text-slate-900 underline">נקה סינון</button>
+      </div>
+      <!-- Orders List -->
+      <div id="orders-container" class="space-y-3"></div>
+    </main>
+  </div>
+  <!-- Print Slip Container (Courier Label) -->
+  <div id="print-slip"></div>
+  <!-- Modal: Create / Edit Order -->
+  <div id="order-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl my-auto">
+      <h2 id="order-modal-title" class="text-lg font-bold mb-3">עריכת הזמנה</h2>
+      <div class="space-y-3 text-sm max-h-[75vh] overflow-y-auto pl-1">
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+          <div class="text-xs font-bold text-slate-700">פרטי המזמין</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-slate-600 mb-1">שם המזמין *</label>
+              <input id="ord-customer" type="text" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-600 mb-1">טלפון מזמין *</label>
+              <input id="ord-phone" type="tel" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+            </div>
+          </div>
+        </div>
+        <div class="bg-blue-50/60 p-3 rounded-xl border border-blue-200 space-y-2.5">
+          <div class="text-xs font-bold text-blue-900">פרטי משלוח / נמען (נפרד מהמזמין)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-slate-600 mb-1">סוג מימוש</label>
+              <select id="ord-type" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+                <option value="משלוח">משלוח</option>
+                <option value="איסוף עצמי">איסוף עצמי</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-600 mb-1">משפחה / נמען למשלוח</label>
+              <input id="ord-recipient-family" type="text" placeholder="לדוגמה: משפחת לוי" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-slate-600 mb-1">כתובת למשלוח</label>
+              <input id="ord-address" type="text" placeholder="רחוב, מספר, עיר, קומה" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-600 mb-1">טלפון למשלוח</label>
+              <input id="ord-recipient-phone" type="tel" placeholder="050-0000000" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs text-slate-600 mb-1">תאריך יעד</label>
+            <input id="ord-date" type="date" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-600 mb-1">שעת יעד</label>
+            <input id="ord-time" type="text" placeholder="17:00" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-600 mb-1">מחיר כולל (₪)</label>
+            <input id="ord-total" type="number" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-600 mb-1">מהות ההזמנה / פירוט המגשים *</label>
+          <input id="ord-items" type="text" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-600 mb-1">דף ברכה (לתיעוד והכנה — לא יודפס לשליח)</label>
+          <textarea id="ord-greeting" rows="2" placeholder="לדוגמה: מזל טוב להולדת הבת..." class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-600 mb-1">הערות / כשרות / אלרגיות</label>
+          <input id="ord-notes" type="text" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+        </div>
+      </div>
+      <div class="flex gap-2 mt-4 pt-3 border-t border-slate-100">
+        <button onclick="saveOrderEdit()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-sm font-medium">שמור הזמנה</button>
+        <button onclick="closeOrderModal()" class="flex-1 bg-slate-100 text-slate-700 py-2 rounded-lg text-sm font-medium">ביטול</button>
+      </div>
+    </div>
+  </div>
+  <!-- Modal: Add Payment -->
+  <div id="payment-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl">
+      <h2 class="text-lg font-bold mb-1">רישום תשלום</h2>
+      <p id="pay-modal-subtitle" class="text-xs text-slate-500 mb-4"></p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">סכום (₪)</label>
+          <input id="pay-amount" type="number" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">אמצעי תשלום</label>
+          <select id="pay-method" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            <option value="ביט">ביט</option>
+            <option value="פייבוקס">פייבוקס</option>
+            <option value="העברה בנקאית">העברה בנקאית</option>
+            <option value="מזומן">מזומן</option>
+            <option value="אשראי / מסוף">אשראי / מסוף</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">מספר אסמכתא / קבלה (למניעת כפילות)</label>
+          <input id="pay-ref" type="text" placeholder="לדוגמה: 40821" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+      </div>
+      <div class="flex gap-2 mt-5">
+        <button onclick="savePayment()" class="flex-1 bg-emerald-600 text-white py-2 rounded-lg text-sm font-medium">שמור תשלום</button>
+        <button onclick="closePaymentModal()" class="flex-1 bg-slate-100 text-slate-700 py-2 rounded-lg text-sm font-medium">ביטול</button>
+      </div>
+    </div>
+  </div>
+  <!-- Modal: Assign Courier -->
+  <div id="courier-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl">
+      <h2 class="text-lg font-bold mb-1">נמסר לשליח 🛵</h2>
+      <p id="courier-modal-subtitle" class="text-xs text-slate-500 mb-4"></p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">שם השליח (אופציונלי)</label>
+          <input id="courier-name" type="text" placeholder="לדוגמה: משה כהן" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">מספר טלפון של השליח *</label>
+          <input id="courier-phone" type="tel" placeholder="050-0000000" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+      </div>
+      <div class="flex gap-2 mt-5">
+        <button onclick="saveCourier()" class="flex-1 bg-purple-600 hover:bg-purple-700 text-white py-2 rounded-lg text-sm font-medium">שמור ועדכן ל"נמסר לשליח"</button>
+        <button onclick="closeCourierModal()" class="flex-1 bg-slate-100 text-slate-700 py-2 rounded-lg text-sm font-medium">ביטול</button>
+      </div>
+    </div>
+  </div>
+  <!-- Modal: Smart AI Intake -->
+  <div id="intake-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <h2 class="text-lg font-bold mb-1">קליטת הזמנה חכמה (AI)</h2>
+      <p class="text-xs text-slate-500 mb-3">הדביקו הודעת וואטסאפ מלקוח — המערכת תפרק אותה לכרטיס הזמנה מסודר:</p>
+      <textarea id="intake-text" rows="4" class="w-full border border-slate-300 rounded-lg p-3 text-sm mb-3">היי, מבקש מגש פירות מלבני מפואר לבר מצווה היום ב-18:30. למשפחת לוי, רחוב הרב שך 12, טלפון 053-8881122. מזמין: אבי לוי 052-5559876, סיכמנו על 450 שח. ברכה: מזל טוב לבר המצווה!</textarea>
+      <div class="flex gap-2">
+        <button onclick="parseSmartIntake()" class="flex-1 bg-emerald-600 text-white py-2 rounded-lg text-sm font-medium">חלץ וצור הזמנה</button>
+        <button onclick="closeIntakeModal()" class="flex-1 bg-slate-100 text-slate-700 py-2 rounded-lg text-sm font-medium">ביטול</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    // =========================================================================
+    //  <<< כאן מטמיעים את הפרטים מ-Supabase (Project Settings -> API Keys) >>>
+    // =========================================================================
+    const DEFAULT_SB_URL = 'https://aunhenlliswwaxjcadnv.supabase.co';
+    const DEFAULT_SB_ANON_KEY = 'sb_publishable_FUtrULxRGiLGFd3UKg5j-A_i8f-ToB8';
+    const EASYCOUNT_APP_URL = 'https://www.ezcount.co.il/';
+    const STORAGE_KEY = 'yofi_shebaerua_orders_v1';
+    const SB_CONFIG_KEY = 'yofi_shebaerua_sb_config_v1';
+    const ALERT_DISMISSED_KEY = 'yofi_alert_dismissed_date_v1';
+    const PHOTO_BUCKET = 'order-photos';
+    const STATUS_FLOW = [
+      { key: 'new', label: 'התקבלה', color: 'bg-slate-100 text-slate-700' },
+      { key: 'in_prep', label: 'בהכנה', color: 'bg-blue-100 text-blue-700' },
+      { key: 'ready', label: 'מוכן (ממתין למשלוח)', color: 'bg-amber-100 text-amber-700' },
+      { key: 'handed_to_courier', label: 'נמסר לשליח', color: 'bg-purple-100 text-purple-700' },
+      { key: 'delivered', label: 'נמסר ללקוח', color: 'bg-emerald-100 text-emerald-700' }
+    ];
+    let orders = [];
+    let activeTab = 'today';
+    let editingOrderId = null;
+    let currentPayOrderId = null;
+    let currentCourierOrderId = null;
+    let hasSentBrowserNotificationToday = false;
+    const runtimePhotoFiles = {};
+    const signedLinkMeta = {};
+    let sbClient = null;
+    let currentSession = null;
+    let realtimeChannel = null;
+    let pollTimer = null;
+    let pullDebounceTimer = null;
+    let isSyncing = false;
+    function getLocalDateIso(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+    function formatDateHe(iso) {
+      if (!iso) return '—';
+      const [y, m, d] = iso.split('-');
+      if (!y || !m || !d) return iso;
+      return `${d}/${m}/${y}`;
+    }
+    function toggleAuthConnectionFields() {
+      document.getElementById('auth-connection-fields').classList.toggle('hidden');
+    }
+    function getSupabaseConfig() {
+      try {
+        return JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+    function getEffectiveSupabaseConfig() {
+      const saved = getSupabaseConfig();
+      return {
+        url: (saved.url || DEFAULT_SB_URL || '').trim().replace(/\/+$/, ''),
+        key: (saved.key || DEFAULT_SB_ANON_KEY || '').trim()
+      };
+    }
+    function saveSupabaseConfigFromInputs() {
+      const inputUrl = document.getElementById('auth-sb-url').value.trim().replace(/\/+$/, '');
+      const inputKey = document.getElementById('auth-sb-key').value.trim();
+      const current = getEffectiveSupabaseConfig();
+      const url = inputUrl || current.url;
+      const key = inputKey || current.key;
+      if (!url || !key || url.includes('YOUR-PROJECT') || key === 'YOUR-ANON-KEY') {
+        showAuthFeedback('יש להגדיר תחילה כתובת ומפתח תקינים של Supabase.', true);
+        document.getElementById('auth-connection-fields').classList.remove('hidden');
+        return null;
+      }
+      localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url, key }));
+      sbClient = window.supabase.createClient(url, key);
+      return sbClient;
+    }
+    function showAuthFeedback(msg, isError = false) {
+      const el = document.getElementById('auth-feedback');
+      el.innerText = msg;
+      el.className = `mt-3 text-xs rounded-lg p-2.5 ${isError ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`;
+      el.classList.remove('hidden');
+    }
+    async function signInWithPassword() {
+      const client = saveSupabaseConfigFromInputs();
+      if (!client) return;
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      if (!email || !password) {
+        showAuthFeedback('נא להזין אימייל וסיסמה.', true);
+        return;
+      }
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      if (error) {
+        showAuthFeedback('שגיאת התחברות: ' + error.message, true);
+        return;
+      }
+      await handleAuthenticated(data.session);
+    }
+    async function sendMagicLink() {
+      const client = saveSupabaseConfigFromInputs();
+      if (!client) return;
+      const email = document.getElementById('auth-email').value.trim();
+      if (!email) {
+        showAuthFeedback('נא להזין אימייל לשליחת קישור התחברות.', true);
+        return;
+      }
+      const { error } = await client.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: window.location.href }
+      });
+      if (error) {
+        showAuthFeedback('שגיאה בשליחת קישור: ' + error.message, true);
+        return;
+      }
+      showAuthFeedback('נשלח קישור התחברות למייל. פתחו אותו באותו דפדפן.');
+    }
+    async function signOutApp() {
+      if (realtimeChannel && sbClient) {
+        sbClient.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+      if (pollTimer) clearInterval(pollTimer);
+      if (sbClient) await sbClient.auth.signOut();
+      currentSession = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('auth-gate').classList.remove('hidden');
+    }
+    async function handleAuthenticated(session) {
+      if (!session) return;
+      currentSession = session;
+      document.getElementById('auth-gate').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('user-email-badge').innerText = `מחובר: ${session.user.email || ''}`;
+      loadLocalCacheFallback();
+      initSupabaseRealtime();
+      await pullFromSupabase(true);
+      render();
+      evaluateDailyPrepAlerts(true);
+    }
+    function loadLocalCacheFallback() {
+      try {
+        const cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        if (Array.isArray(cached) && cached.length > 0 && orders.length === 0) {
+          orders = cached;
+        }
+      } catch {}
+    }
+    function updateSyncBadge(text, cls = 'bg-slate-100 text-slate-600 border-slate-200') {
+      const el = document.getElementById('sync-badge');
+      el.innerText = text;
+      el.className = `text-[11px] px-2 py-0.5 rounded-full border ${cls}`;
+    }
+    function initSupabaseRealtime() {
+      if (!sbClient || !currentSession) return;
+      if (realtimeChannel) {
+        sbClient.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+      realtimeChannel = sbClient
+        .channel('orders-realtime-auth')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, schedulePullFromSupabase)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, schedulePullFromSupabase)
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            updateSyncBadge('מחובר בזמן אמת', 'bg-emerald-50 text-emerald-700 border-emerald-200');
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            updateSyncBadge('סנכרון מחזורי (גיבוי)', 'bg-amber-50 text-amber-700 border-amber-200');
+          }
+        });
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(() => {
+        if (!document.hidden && currentSession) pullFromSupabase(true);
+      }, 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && currentSession) {
+          pullFromSupabase(true);
+          evaluateDailyPrepAlerts(true);
+        }
+      });
+    }
+    function schedulePullFromSupabase() {
+      if (isSyncing || !currentSession) return;
+      clearTimeout(pullDebounceTimer);
+      pullDebounceTimer = setTimeout(() => pullFromSupabase(true), 250);
+    }
+    async function compressImageForUpload(file, maxWidth = 1280, quality = 0.82) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const scale = Math.min(1, maxWidth / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => {
+            URL.revokeObjectURL(url);
+            resolve(blob || file);
+          }, 'image/jpeg', quality);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(file);
+        };
+        img.src = url;
+      });
+    }
+    async function uploadOrderPhotoToStorage(orderId, file) {
+      if (!sbClient || !currentSession) throw new Error('יש להתחבר תחילה');
+      const compressed = await compressImageForUpload(file);
+      const path = `order-${orderId}/current.jpg`;
+      const { error: uploadError } = await sbClient.storage
+        .from(PHOTO_BUCKET)
+        .upload(path, compressed, { contentType: 'image/jpeg', upsert: true });
+      if (uploadError) throw uploadError;
+      return path;
+    }
+    async function resolveSignedPhotoUrl(storagePath) {
+      if (!storagePath || !sbClient || !currentSession) return null;
+      if (storagePath.startsWith('data:') || storagePath.startsWith('blob:')) return storagePath;
+      const { data, error } = await sbClient.storage
+        .from(PHOTO_BUCKET)
+        .createSignedUrl(storagePath, 3600);
+      if (error) return null;
+      return data?.signedUrl || null;
+    }
+    async function replaceOrderPhoto(orderId, event) {
+      await handlePhotoUpload(orderId, event);
+      delete signedLinkMeta[orderId];
+      render();
+    }
+    async function deleteOrderPhoto(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      if (!confirm(`למחוק את תמונת היציאה של הזמנה #${order.id}?`)) return;
+      try {
+        if (sbClient && currentSession && order.photoPath) {
+          updateSyncBadge('מוחק תמונה...', 'bg-indigo-50 text-indigo-700 border-indigo-200');
+          const { error: rmErr } = await sbClient.storage
+            .from(PHOTO_BUCKET)
+            .remove([order.photoPath]);
+          if (rmErr) throw rmErr;
+        }
+        delete runtimePhotoFiles[orderId];
+        delete signedLinkMeta[orderId];
+        order.photoPath = null;
+        order.photoUrl = null;
+        saveOrders();
+        render();
+      } catch (err) {
+        alert('שגיאה במחיקת התמונה מ-Storage: ' + err.message);
+        updateSyncBadge('שגיאת מחיקה', 'bg-rose-50 text-rose-700 border-rose-200');
+      }
+    }
+    async function shareSignedPhotoLink(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order || !order.photoPath) {
+        alert('אין תמונה שמורה בענן עבור הזמנה זו.');
+        return;
+      }
+      if (!sbClient || !currentSession) {
+        alert('יש להתחבר ל-Supabase תחילה.');
+        return;
+      }
+      const expiresInSeconds = 60 * 60 * 24;
+      const { data, error } = await sbClient.storage
+        .from(PHOTO_BUCKET)
+        .createSignedUrl(order.photoPath, expiresInSeconds);
+      if (error || !data?.signedUrl) {
+        alert('שגיאה ביצירת קישור זמני: ' + (error?.message || 'לא ידוע'));
+        return;
+      }
+      const expiresAt = Date.now() + expiresInSeconds * 1000;
+      signedLinkMeta[orderId] = { url: data.signedUrl, expiresAt };
+      try {
+        await navigator.clipboard.writeText(data.signedUrl);
+      } catch {}
+      render();
+      const message = `שלום ${order.customer}! המגש של הזמנה #${order.id} מוכן וצולם ממש לפני היציאה למשלוח 🍓🍍\nצפייה בתמונה (תקף ל-24 שעות): ${data.signedUrl}`;
+      window.open(`https://wa.me/${cleanPhoneForWa(order.phone)}?text=${encodeURIComponent(message)}`, '_blank');
+    }
+    async function copyExistingSignedLink(orderId) {
+      const meta = signedLinkMeta[orderId];
+      if (!meta || Date.now() > meta.expiresAt) {
+        await shareSignedPhotoLink(orderId);
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(meta.url);
+        alert('הקישור הזמני הועתק ללוח.');
+      } catch {
+        prompt('העתק את הקישור הזמני:', meta.url);
+      }
+    }
+    async function syncToSupabase() {
+      if (!sbClient || !currentSession) return;
+      isSyncing = true;
+      try {
+        updateSyncBadge('מסנכרן...', 'bg-indigo-50 text-indigo-700 border-indigo-200');
+        const todayIso = getLocalDateIso(0);
+        const orderRows = orders.map(o => ({
+          id: o.id,
+          customer: o.customer,
+          phone: o.phone,
+          recipient_family: o.recipientFamily || '',
+          address: o.address || '',
+          recipient_phone: o.recipientPhone || '',
+          target_date: o.targetDate || todayIso,
+          target_time: o.time || '',
+          fulfillment_type: o.type || 'משלוח',
+          items: o.items || '',
+          greeting: o.greeting || '',
+          notes: o.notes || '',
+          total_price: Number(o.total || 0),
+          status: o.status || 'new',
+          photo_url: o.photoPath || null,
+          courier_name: o.courierName || '',
+          courier_phone: o.courierPhone || ''
+        }));
+        const { error: ordErr } = await sbClient.from('orders').upsert(orderRows, { onConflict: 'id' });
+        if (ordErr) throw ordErr;
+        const paymentRows = [];
+        orders.forEach(o => {
+          (o.payments || []).forEach((p, idx) => {
+            paymentRows.push({
+              id: p.id || `${o.id}-${idx}`,
+              order_id: o.id,
+              amount: Number(p.amount || 0),
+              method: p.method || '',
+              reference_number: p.ref || '',
+              paid_at: p.paidAt || new Date().toISOString()
+            });
+          });
+        });
+        if (paymentRows.length > 0) {
+          const { error: payErr } = await sbClient.from('payments').upsert(paymentRows, { onConflict: 'id' });
+          if (payErr) throw payErr;
+        }
+        updateSyncBadge('מחובר בזמן אמת', 'bg-emerald-50 text-emerald-700 border-emerald-200');
+      } catch (err) {
+        console.error(err);
+        updateSyncBadge('שגיאת סנכרון', 'bg-rose-50 text-rose-700 border-rose-200');
+      } finally {
+        isSyncing = false;
+      }
+    }
+    async function pullFromSupabase(silent = false) {
+      if (!sbClient || !currentSession) return;
+      try {
+        const [{ data: sbOrders, error: ordErr }, { data: sbPayments, error: payErr }] = await Promise.all([
+          sbClient.from('orders').select('*').order('id', { ascending: false }),
+          sbClient.from('payments').select('*').order('paid_at', { ascending: true })
+        ]);
+        if (ordErr) throw ordErr;
+        if (payErr) throw payErr;
+        const paymentsByOrder = {};
+        (sbPayments || []).forEach(p => {
+          paymentsByOrder[p.order_id] = paymentsByOrder[p.order_id] || [];
+          paymentsByOrder[p.order_id].push({
+            id: p.id,
+            amount: Number(p.amount),
+            method: p.method,
+            ref: p.reference_number,
+            paidAt: p.paid_at
+          });
+        });
+        const todayIso = getLocalDateIso(0);
+        const mapped = await Promise.all((sbOrders || []).map(async (o) => {
+          const photoPath = o.photo_url || null;
+          const signedUrl = await resolveSignedPhotoUrl(photoPath);
+          return {
+            id: o.id,
+            customer: o.customer,
+            phone: o.phone,
+            recipientFamily: o.recipient_family || '',
+            address: o.address || '',
+            recipientPhone: o.recipient_phone || '',
+            targetDate: o.target_date || todayIso,
+            time: o.target_time || '',
+            type: o.fulfillment_type || 'משלוח',
+            items: o.items || '',
+            greeting: o.greeting || '',
+            notes: o.notes || '',
+            total: Number(o.total_price || 0),
+            status: o.status || 'new',
+            photoPath,
+            photoUrl: signedUrl,
+            courierName: o.courier_name || '',
+            courierPhone: o.courier_phone || '',
+            receipt_confirmed_at: o.receipt_confirmed_at || null,
+            payments: paymentsByOrder[o.id] || []
+          };
+        }));
+        orders = mapped;
+        saveOrders(false);
+        render();
+        evaluateDailyPrepAlerts(true);
+      } catch (err) {
+        console.error(err);
+        if (!silent) alert('שגיאה במשיכה מ-Supabase: ' + err.message);
+        updateSyncBadge('שגיאת סנכרון', 'bg-rose-50 text-rose-700 border-rose-200');
+      }
+    }
+    function downloadCSV(filename, headers, rows) {
+      const escape = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = '\uFEFF' + [headers.map(escape).join(','), ...rows.map(r => r.map(escape).join(','))].join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+    function exportOrdersCSV() {
+      const todayIso = getLocalDateIso(0);
+      const headers = [
+        'מספר הזמנה', 'תאריך יעד', 'מזמין', 'טלפון מזמין', 'משפחה/נמען', 'סוג', 'כתובת',
+        'טלפון למשלוח', 'שעת יעד', 'סטטוס', 'מחיר כולל', 'שולם', 'יתרה',
+        'שליח', 'טלפון שליח', 'פירוט'
+      ];
+      const rows = orders.map(o => {
+        const statusLabel = (STATUS_FLOW.find(s => s.key === o.status) || {}).label || o.status;
+        const paid = getPaidTotal(o);
+        return [
+          o.id, o.targetDate || todayIso, o.customer, o.phone, o.recipientFamily || o.customer, o.type, o.address,
+          o.recipientPhone || o.phone, o.time, statusLabel, o.total, paid, getBalance(o),
+          o.courierName || '', o.courierPhone || '', o.items
+        ];
+      });
+      downloadCSV('orders.csv', headers, rows);
+    }
+    function exportPaymentsCSV() {
+      const headers = ['מזהה תשלום', 'מספר הזמנה', 'מזמין', 'סכום', 'אמצעי תשלום', 'אסמכתא/קבלה', 'תאריך'];
+      const rows = [];
+      orders.forEach(o => {
+        (o.payments || []).forEach((p, i) => {
+          rows.push([p.id || `${o.id}-${i}`, o.id, o.customer, p.amount, p.method, p.ref || '', p.paidAt || '']);
+        });
+      });
+      downloadCSV('payments.csv', headers, rows);
+    }
+    function saveOrders(shouldSync = true) {
+      try {
+        const slimOrders = orders.map(o => ({ ...o, photoUrl: null }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(slimOrders));
+      } catch {}
+      if (shouldSync) syncToSupabase();
+    }
+    function normalizePhone(phone) { return (phone || '').replace(/[^0-9]/g, ''); }
+    function getPaidTotal(order) { return (order.payments || []).reduce((sum, p) => sum + Number(p.amount), 0); }
+    function getBalance(order) { return Number(order.total || 0) - getPaidTotal(order); }
+    function getCustomerTotalBalance(phone) {
+      const clean = normalizePhone(phone);
+      if (!clean) return 0;
+      return orders.filter(o => normalizePhone(o.phone) === clean).reduce((sum, o) => sum + Math.max(0, getBalance(o)), 0);
+    }
+    function getCustomerOpenOrdersCount(phone) {
+      const clean = normalizePhone(phone);
+      if (!clean) return 0;
+      return orders.filter(o => normalizePhone(o.phone) === clean && getBalance(o) > 0).length;
+    }
+    function cleanPhoneForWa(phone) {
+      const digits = normalizePhone(phone);
+      return digits.startsWith('0') ? '972' + digits.slice(1) : digits;
+    }
+    function switchTab(tab) {
+      activeTab = tab;
+      ['today', 'tomorrow', 'unpaid', 'all', 'pending'].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        if (!btn) return;
+        if (t === 'pending') {
+          btn.className = t === tab
+            ? 'py-2.5 border-b-2 border-amber-600 text-amber-800 flex items-center gap-1.5 font-bold'
+            : 'py-2.5 border-b-2 border-transparent text-amber-700 hover:text-amber-800 flex items-center gap-1.5';
+        } else {
+          btn.className = t === tab
+            ? 'py-2.5 border-b-2 border-emerald-600 text-emerald-700'
+            : 'py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-700';
+        }
+      });
+      document.getElementById('all-date-filter-bar').classList.toggle('hidden', tab !== 'all');
+      render();
+    }
+    function clearDateFilter() {
+      document.getElementById('filter-date-input').value = '';
+      render();
+    }
+    function dismissDailyAlert() {
+      localStorage.setItem(ALERT_DISMISSED_KEY, getLocalDateIso(0));
+      document.getElementById('daily-alert-banner').classList.add('hidden');
+    }
+    async function requestNotificationPermissionManual() {
+      if (!('Notification' in window)) {
+        alert('הדפדפן הזה לא תומך בהתראות מערכת.');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        hasSentBrowserNotificationToday = false;
+        evaluateDailyPrepAlerts(true);
+        alert('התראות הדפדפן הופעלו בהצלחה!');
+      } else {
+        alert('ההרשאה להתראות נחסמה או לא אושרה.');
+      }
+    }
+    function evaluateDailyPrepAlerts(allowBrowserNotif = false) {
+      const todayIso = getLocalDateIso(0);
+      const pendingToday = orders
+        .filter(o => (o.targetDate || todayIso) === todayIso && ['new', 'in_prep'].includes(o.status))
+        .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      const overdue = orders.filter(o => (o.targetDate || todayIso) < todayIso && o.status !== 'delivered');
+      const overdueBanner = document.getElementById('overdue-alert-banner');
+      if (overdue.length > 0) {
+        document.getElementById('overdue-alert-text').innerText = `${overdue.length} הזמנות (${overdue.map(o => `#${o.id}`).join(', ')})`;
+        overdueBanner.classList.remove('hidden');
+      } else {
+        overdueBanner.classList.add('hidden');
+      }
+      const banner = document.getElementById('daily-alert-banner');
+      const dismissedDate = localStorage.getItem(ALERT_DISMISSED_KEY);
+      if (pendingToday.length > 0 && dismissedDate !== todayIso) {
+        const nextOrder = pendingToday[0];
+        const summary = `יש ${pendingToday.length} הזמנות להכנה היום (${formatDateHe(todayIso)}) — הראשונה ב-${nextOrder.time || '—'} עבור ${nextOrder.customer}.`;
+        document.getElementById('daily-alert-text').innerText = summary;
+        banner.classList.remove('hidden');
+        if (allowBrowserNotif && !hasSentBrowserNotificationToday && 'Notification' in window && Notification.permission === 'granted') {
+          hasSentBrowserNotificationToday = true;
+          try {
+            new Notification('היופי שבאירוע — הכנות להיום', { body: summary });
+          } catch {}
+        }
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+    function openEditModal(orderId) {
+      editingOrderId = orderId;
+      const order = orderId ? orders.find(o => o.id === orderId) : null;
+      const defaultDate = activeTab === 'tomorrow' ? getLocalDateIso(1) : getLocalDateIso(0);
+      document.getElementById('order-modal-title').innerText = order ? `עריכת הזמנה #${order.id}` : 'הזמנה חדשה';
+      document.getElementById('ord-customer').value = order?.customer || '';
+      document.getElementById('ord-phone').value = order?.phone || '';
+      document.getElementById('ord-type').value = order?.type || 'משלוח';
+      document.getElementById('ord-recipient-family').value = order?.recipientFamily || '';
+      document.getElementById('ord-address').value = order?.address || '';
+      document.getElementById('ord-recipient-phone').value = order?.recipientPhone || '';
+      document.getElementById('ord-date').value = order?.targetDate || defaultDate;
+      document.getElementById('ord-time').value = order?.time || '17:00';
+      document.getElementById('ord-total').value = order?.total ?? 350;
+      document.getElementById('ord-items').value = order?.items || '';
+      document.getElementById('ord-greeting').value = order?.greeting || '';
+      document.getElementById('ord-notes').value = order?.notes || '';
+      document.getElementById('order-modal').classList.remove('hidden');
+    }
+    function closeOrderModal() { document.getElementById('order-modal').classList.add('hidden'); editingOrderId = null; }
+    function saveOrderEdit() {
+      const customer = document.getElementById('ord-customer').value.trim();
+      const phone = document.getElementById('ord-phone').value.trim();
+      const items = document.getElementById('ord-items').value.trim();
+      if (!customer || !items) { alert('נא למלא שם מזמין ומהות ההזמנה.'); return; }
+      const payload = {
+        customer, phone,
+        type: document.getElementById('ord-type').value,
+        recipientFamily: document.getElementById('ord-recipient-family').value.trim(),
+        address: document.getElementById('ord-address').value.trim(),
+        recipientPhone: document.getElementById('ord-recipient-phone').value.trim(),
+        targetDate: document.getElementById('ord-date').value || getLocalDateIso(0),
+        time: document.getElementById('ord-time').value.trim() || '17:00',
+        total: Number(document.getElementById('ord-total').value) || 0,
+        items,
+        greeting: document.getElementById('ord-greeting').value.trim(),
+        notes: document.getElementById('ord-notes').value.trim()
+      };
+      if (editingOrderId) {
+        const idx = orders.findIndex(o => o.id === editingOrderId);
+        if (idx !== -1) orders[idx] = { ...orders[idx], ...payload };
+      } else {
+        const nextId = orders.length > 0 ? Math.max(...orders.map(o => o.id)) + 1 : 1001;
+        orders.unshift({ id: nextId, ...payload, status: 'new', photoPath: null, photoUrl: null, courierName: '', courierPhone: '', payments: [] });
+      }
+      saveOrders();
+      closeOrderModal();
+      render();
+      evaluateDailyPrepAlerts(false);
+    }
+    async function deleteOrder(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      if (confirm(`האם למחוק את הזמנה #${order.id} (${order.customer})?`)) {
+        orders = orders.filter(o => o.id !== orderId);
+        saveOrders(false);
+        render();
+        if (sbClient) await sbClient.from('orders').delete().eq('id', orderId);
+      }
+    }
+    function printCourierSlip(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      const recipientFamily = order.recipientFamily || order.customer;
+      const recipientPhone = order.recipientPhone || order.phone || '—';
+      const address = order.address || 'איסוף עצמי';
+      document.getElementById('print-slip').innerHTML = `
+        <div style="border: 1.5px solid #000; padding: 6px 8px; border-radius: 4px;">
+          <div style="display:flex; justify-content:space-between; font-weight:700; border-bottom:1px solid #000; padding-bottom:3px; margin-bottom:5px;">
+            <span>היופי שבאירוע</span><span>#${order.id}</span>
+          </div>
+          <div style="font-size:13pt; font-weight:700; margin-bottom:2px;">${recipientFamily}</div>
+          <div style="margin-bottom:2px;"><strong>כתובת:</strong> ${address}</div>
+          <div style="margin-bottom:2px;"><strong>טלפון למשלוח:</strong> ${recipientPhone}</div>
+          <div style="font-size:10pt; color:#333;"><strong>מועד:</strong> ${formatDateHe(order.targetDate)} · ${order.time} · ${order.type}</div>
+        </div>
+      `;
+      window.print();
+    }
+    async function sendPhotoToCustomer(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order || !order.photoUrl) return;
+      const message = `שלום ${order.customer}! המגש של הזמנה #${order.id} מוכן וצולם ממש לפני היציאה למשלוח 🍓🍍.`;
+      const file = runtimePhotoFiles[orderId];
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: `הזמנה #${order.id}`, text: message }); return; } catch {}
+      }
+      window.open(`https://wa.me/${cleanPhoneForWa(order.phone)}?text=${encodeURIComponent(message)}`, '_blank');
+    }
+    function advanceStatus(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      const idx = STATUS_FLOW.findIndex(s => s.key === order.status);
+      if (idx < STATUS_FLOW.length - 1) {
+        const nextStatus = STATUS_FLOW[idx + 1].key;
+        if (nextStatus === 'handed_to_courier') {
+          if (!order.photoUrl && !confirm('עדיין לא צורפה תמונת יציאה למגש. להמשיך למסירה לשליח?')) return;
+          openCourierModal(orderId);
+          return;
+        }
+        order.status = nextStatus;
+        saveOrders();
+        render();
+        evaluateDailyPrepAlerts(false);
+      }
+    }
+    function revertStatus(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      const idx = STATUS_FLOW.findIndex(s => s.key === order.status);
+      if (idx > 0) {
+        order.status = STATUS_FLOW[idx - 1].key;
+        saveOrders();
+        render();
+        evaluateDailyPrepAlerts(false);
+      }
+    }
+    function openCourierModal(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      currentCourierOrderId = orderId;
+      document.getElementById('courier-modal-subtitle').innerText = `הזמנה #${order.id} — ${order.recipientFamily || order.customer}`;
+      document.getElementById('courier-name').value = order.courierName || '';
+      document.getElementById('courier-phone').value = order.courierPhone || '';
+      document.getElementById('courier-modal').classList.remove('hidden');
+    }
+    function closeCourierModal() { document.getElementById('courier-modal').classList.add('hidden'); currentCourierOrderId = null; }
+    function saveCourier() {
+      const order = orders.find(o => o.id === currentCourierOrderId);
+      const name = document.getElementById('courier-name').value.trim();
+      const phone = document.getElementById('courier-phone').value.trim();
+      if (!order || !phone) { alert('נא להזין מספר טלפון של השליח.'); return; }
+      order.courierName = name || 'שליח';
+      order.courierPhone = phone;
+      if (order.status === 'ready') order.status = 'handed_to_courier';
+      saveOrders();
+      closeCourierModal();
+      render();
+    }
+    async function handlePhotoUpload(orderId, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      runtimePhotoFiles[orderId] = file;
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      const reader = new FileReader();
+      reader.onload = (e) => { order.photoUrl = e.target.result; render(); };
+      reader.readAsDataURL(file);
+      try {
+        updateSyncBadge('מעלה תמונה...', 'bg-indigo-50 text-indigo-700 border-indigo-200');
+        const path = await uploadOrderPhotoToStorage(orderId, file);
+        order.photoPath = path;
+        order.photoUrl = await resolveSignedPhotoUrl(path);
+        saveOrders();
+        render();
+      } catch (err) {
+        alert('שגיאה בהעלאת תמונה ל-Storage: ' + err.message);
+        updateSyncBadge('שגיאת העלאה', 'bg-rose-50 text-rose-700 border-rose-200');
+      }
+    }
+    function openPaymentModal(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      currentPayOrderId = orderId;
+      const bal = getBalance(order);
+      document.getElementById('pay-modal-subtitle').innerText = `הזמנה #${order.id} — ${order.customer} (יתרה: ₪${bal})`;
+      document.getElementById('pay-amount').value = bal > 0 ? bal : '';
+      document.getElementById('pay-ref').value = '';
+      document.getElementById('payment-modal').classList.remove('hidden');
+    }
+    function closePaymentModal() { document.getElementById('payment-modal').classList.add('hidden'); currentPayOrderId = null; }
+    function savePayment() {
+      const order = orders.find(o => o.id === currentPayOrderId);
+      const amount = Number(document.getElementById('pay-amount').value);
+      const method = document.getElementById('pay-method').value;
+      const ref = document.getElementById('pay-ref').value.trim();
+      if (!order || !amount || amount <= 0) return;
+      order.payments = order.payments || [];
+      order.payments.push({ id: `p-${Date.now()}`, amount, method, ref: ref || 'ללא אסמכתא', paidAt: new Date().toISOString() });
+      saveOrders();
+      closePaymentModal();
+      render();
+    }
+    function openIntakeModal() { document.getElementById('intake-modal').classList.remove('hidden'); }
+    function closeIntakeModal() { document.getElementById('intake-modal').classList.add('hidden'); }
+    function parseSmartIntake() {
+      const text = document.getElementById('intake-text').value;
+      const phones = text.match(/05\d-?\d{7}/g) || [];
+      const priceMatch = text.match(/(\d{2,4})\s*(שח|ש"ח|₪)/);
+      const timeMatch = text.match(/(\d{1,2}:\d{2})/);
+      const greetingMatch = text.match(/ברכה:\s*(.+)/);
+      const familyMatch = text.match(/(משפחת\s+[^\s,]+)/);
+      const targetDate = text.includes('מחר') ? getLocalDateIso(1) : getLocalDateIso(0);
+      const newId = orders.length > 0 ? Math.max(...orders.map(o => o.id)) + 1 : 1001;
+      orders.unshift({
+        id: newId, customer: 'לקוח מקליטה חכמה', phone: phones[1] || phones[0] || '',
+        recipientFamily: familyMatch ? familyMatch[1] : '',
+        address: text.includes('לאסוף') ? 'איסוף מהעסק' : 'ראה בהערות',
+        recipientPhone: phones[0] || '', targetDate, time: timeMatch ? timeMatch[1] : '18:00',
+        type: text.includes('לאסוף') || text.includes('איסוף') ? 'איסוף עצמי' : 'משלוח',
+        items: text.slice(0, 60) + (text.length > 60 ? '...' : ''),
+        greeting: greetingMatch ? greetingMatch[1].trim() : '', notes: text,
+        total: priceMatch ? Number(priceMatch[1]) : 400, status: 'new',
+        photoPath: null, photoUrl: null, courierName: '', courierPhone: '', payments: []
+      });
+      saveOrders();
+      closeIntakeModal();
+      switchTab(targetDate === getLocalDateIso(1) ? 'tomorrow' : 'today');
+    }
+    function isPendingSiteOrder(order) {
+      const rawStatus = String(order?.status || '').trim();
+      const isFromSite = rawStatus.includes('מהאתר') || rawStatus === 'pending_approval';
+      const isConfirmed = Boolean(order?.receipt_confirmed_at || order?.receiptConfirmedAt);
+      return isFromSite && !isConfirmed;
+    }
 
-kpi_target = '      <!-- Summary KPI Strip -->'
-assert kpi_target in html, "kpi_target not found"
-html = html.replace(kpi_target, search_bar_html + kpi_target, 1)
+    async function approveOrderReceipt(orderId) {
+      const order = orders.find(o => String(o.id) === String(orderId));
+      if (!order) return;
 
-# Add search state & helpers before render()
-search_helpers = '''    let searchQuery = '';
+      const confirmedAt = new Date().toISOString();
+      order.status = 'new';
+      order.receipt_confirmed_at = confirmedAt;
+      order.receiptConfirmedAt = confirmedAt;
+
+      saveOrders(false);
+
+      if (sbClient && currentSession) {
+        updateSyncBadge('מאשר קבלה...', 'bg-indigo-50 text-indigo-700 border-indigo-200');
+        let { error } = await sbClient
+          .from('orders')
+          .update({ status: 'new', receipt_confirmed_at: confirmedAt })
+          .eq('id', orderId);
+
+        if (error) {
+          const fallback = await sbClient
+            .from('orders')
+            .update({ status: 'new' })
+            .eq('id', orderId);
+          if (fallback.error) {
+            alert('שגיאה באישור הקבלה: ' + fallback.error.message);
+            await pullFromSupabase(true);
+            return;
+          }
+        }
+        updateSyncBadge('מחובר בזמן אמת', 'bg-emerald-50 text-emerald-700 border-emerald-200');
+      }
+
+      render();
+      evaluateDailyPrepAlerts(true);
+    }
+
+    function timeToMinutes(val) {
+      if (!val) return 99999;
+      const m = String(val).match(/(\d{1,2}):(\d{2})/);
+      if (!m) return 99999;
+      return Number(m[1]) * 60 + Number(m[2]);
+    }
+
+    function getPrepMinutes(order, prepLeadMinutes = 120) {
+      const explicitPrep = order?.prepTime || order?.prep_time;
+      if (explicitPrep) {
+        return timeToMinutes(explicitPrep);
+      }
+      const targetMin = timeToMinutes(order?.time || order?.target_time);
+      if (targetMin >= 99999) return 99999;
+      return Math.max(0, targetMin - prepLeadMinutes);
+    }
+
+    function getStatusBucket(status) {
+      if (status === 'new' || status === 'in_prep') return 0; // צריך להכין כעת
+      if (status === 'ready') return 1; // מוכן וממתין ליציאה
+      if (status === 'handed_to_courier') return 2; // יצא עם שליח
+      if (status === 'delivered') return 3; // נמסר ללקוח
+      return 0;
+    }
+
+    function sortOrdersForPrepQueue(list) {
+      return [...list].sort((a, b) => {
+        const bucketDiff = getStatusBucket(a.status) - getStatusBucket(b.status);
+        if (bucketDiff !== 0) return bucketDiff;
+
+        const prepDiff = getPrepMinutes(a) - getPrepMinutes(b);
+        if (prepDiff !== 0) return prepDiff;
+
+        const timeDiff = timeToMinutes(a.time || a.target_time) - timeToMinutes(b.time || b.target_time);
+        if (timeDiff !== 0) return timeDiff;
+
+        return Number(a.id || 0) - Number(b.id || 0);
+      });
+    }
+
+    function formatPrepTimeLabel(order) {
+      const mins = getPrepMinutes(order);
+      if (mins >= 99999) return '';
+      const h = String(Math.floor(mins / 60)).padStart(2, '0');
+      const m = String(mins % 60).padStart(2, '0');
+      return `${h}:${m}`;
+    }
+
+    let searchQuery = '';
     let searchAllOrders = true;
 
     function normalizeSearchText(val) {
@@ -127,23 +1255,16 @@ search_helpers = '''    let searchQuery = '';
       return customerNorm.includes(nq) || recipientNorm.includes(nq) || itemsNorm.includes(nq) || idMatch || phoneMatch;
     }
 
-'''
-
-render_target = '    function render() {'
-assert render_target in html, "render_target not found"
-html = html.replace(render_target, search_helpers + render_target, 1)
-
-# Update render() filtering & customer match bar
-old_list_block = """      let list = sortOrdersForPrepQueue(confirmedOrders);
-      if (activeTab === 'pending') list = sortOrdersForPrepQueue(pendingOrders);
-      else if (activeTab === 'today') list = todayOrders;
-      else if (activeTab === 'tomorrow') list = tomorrowOrders;
-      else if (activeTab === 'unpaid') list = unpaidOrders;
-      else if (activeTab === 'all' && filterDate) {
-        list = sortOrdersForPrepQueue(confirmedOrders.filter(o => (o.targetDate || todayIso) === filterDate));
-      }"""
-
-new_list_block = """      let list = sortOrdersForPrepQueue(confirmedOrders);
+    function render() {
+      const todayIso = getLocalDateIso(0);
+      const tomorrowIso = getLocalDateIso(1);
+      const pendingOrders = orders.filter(isPendingSiteOrder);
+      const confirmedOrders = orders.filter(o => !isPendingSiteOrder(o));
+      const todayOrders = sortOrdersForPrepQueue(confirmedOrders.filter(o => (o.targetDate || todayIso) === todayIso));
+      const tomorrowOrders = sortOrdersForPrepQueue(confirmedOrders.filter(o => o.targetDate === tomorrowIso));
+      const unpaidOrders = sortOrdersForPrepQueue(confirmedOrders.filter(o => getBalance(o) > 0));
+      const filterDate = document.getElementById('filter-date-input')?.value || '';
+      let list = sortOrdersForPrepQueue(confirmedOrders);
       if (activeTab === 'pending') list = sortOrdersForPrepQueue(pendingOrders);
       else if (activeTab === 'today') list = todayOrders;
       else if (activeTab === 'tomorrow') list = tomorrowOrders;
@@ -193,18 +1314,173 @@ new_list_block = """      let list = sortOrdersForPrepQueue(confirmedOrders);
       } else if (matchBar) {
         matchBar.classList.add('hidden');
         matchBar.innerHTML = '';
-      }"""
-
-assert old_list_block in html, "old_list_block not found"
-html = html.replace(old_list_block, new_list_block, 1)
-
-# Make customer name clickable on each card to jump to all orders of that customer
-old_cust_span = '<span class="font-bold text-slate-900">${order.customer}</span>'
-new_cust_span = '<button type="button" title="הצג את כל ההזמנות של מזמין זה" onclick="selectCustomerFilter(${JSON.stringify(order.customer)}, ${JSON.stringify(order.phone || \'\')})" class="font-bold text-slate-900 hover:text-indigo-700 hover:underline text-right">${order.customer}</button>'
-assert old_cust_span in html, "old_cust_span not found"
-html = html.replace(old_cust_span, new_cust_span, 1)
-
-with open('index-v5.html', 'w', encoding='utf-8') as f:
-    f.write(html)
-
-print("Wrote index-v5.html, size:", len(html))
+      }
+      const missingPhotos = list.filter(o => !o.photoUrl && o.status !== 'new');
+      const totalBalance = unpaidOrders.reduce((s, o) => s + Math.max(0, getBalance(o)), 0);
+      document.getElementById('count-today').innerText = todayOrders.length;
+      document.getElementById('count-tomorrow').innerText = tomorrowOrders.length;
+      document.getElementById('count-unpaid').innerText = unpaidOrders.length;
+      document.getElementById('count-all').innerText = confirmedOrders.length;
+      const pendingBadge = document.getElementById('count-pending');
+      if (pendingBadge) {
+        pendingBadge.innerText = pendingOrders.length;
+        pendingBadge.classList.toggle('animate-pulse', pendingOrders.length > 0);
+      }
+      document.getElementById('kpi-active').innerText = list.length;
+      document.getElementById('kpi-balance').innerText = `₪${totalBalance}`;
+      document.getElementById('kpi-photos').innerText = missingPhotos.length;
+      const container = document.getElementById('orders-container');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">אין הזמנות להצגה בתצוגה זו.</div>`;
+        return;
+      }
+      container.innerHTML = list.map(order => {
+        const statusObj = STATUS_FLOW.find(s => s.key === order.status) || STATUS_FLOW[0];
+        const statusIdx = STATUS_FLOW.findIndex(s => s.key === order.status);
+        const nextStatus = statusIdx < STATUS_FLOW.length - 1 ? STATUS_FLOW[statusIdx + 1] : null;
+        const prevStatus = statusIdx > 0 ? STATUS_FLOW[statusIdx - 1] : null;
+        const bal = getBalance(order);
+        const customerOpenCount = getCustomerOpenOrdersCount(order.phone);
+        const customerTotalBal = getCustomerTotalBalance(order.phone);
+        const orderDateIso = order.targetDate || todayIso;
+        const balanceBadge = bal <= 0
+          ? `<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold px-2 py-0.5 rounded-full">שולם מלא (₪${order.total})</span>`
+          : order.status === 'delivered'
+            ? `<span class="bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold px-2 py-0.5 rounded-full">נמסר! יתרה: ₪${bal}</span>`
+            : `<span class="bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold px-2 py-0.5 rounded-full">יתרה: ₪${bal} (מתוך ₪${order.total})</span>`;
+        const totalDebtBadge = customerOpenCount > 1
+          ? `<div class="text-xs text-rose-700 bg-rose-50 border border-rose-200 inline-block px-2 py-0.5 rounded mt-1 font-medium">📌 סה"כ חוב מצטבר למזמין (${customerOpenCount} הזמנות פתוחות): ₪${customerTotalBal}</div>`
+          : '';
+        const photoBlock = order.photoUrl
+          ? `<div class="flex flex-col items-center gap-1 shrink-0">
+               <div class="w-16 h-16 rounded-lg overflow-hidden border border-slate-200">
+                 <img src="${order.photoUrl}" class="w-full h-full object-cover" alt="תמונת יציאה" />
+               </div>
+               <div class="flex gap-1">
+                 <label title="צילום חדש" class="text-[10px] text-slate-600 hover:text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded cursor-pointer">
+                   📷
+                   <input type="file" accept="image/*" capture="environment" class="hidden" onchange="replaceOrderPhoto(${order.id}, event)" />
+                 </label>
+                 <label title="בחירה מהגלריה" class="text-[10px] text-slate-600 hover:text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded cursor-pointer">
+                   🖼️
+                   <input type="file" accept="image/*" class="hidden" onchange="replaceOrderPhoto(${order.id}, event)" />
+                 </label>
+                 <button onclick="deleteOrderPhoto(${order.id})" title="מחק תמונה" class="text-[10px] text-rose-600 hover:bg-rose-50 bg-white border border-rose-200 px-1.5 py-0.5 rounded">
+                   מחק
+                 </button>
+               </div>
+             </div>`
+          : `<div class="w-16 shrink-0 flex flex-col gap-1">
+               <label class="h-8 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-600 cursor-pointer hover:border-emerald-500 hover:text-emerald-600">
+                 <span>📷 מצלמה</span>
+                 <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(${order.id}, event)" />
+               </label>
+               <label class="h-8 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-600 cursor-pointer hover:border-blue-500 hover:text-blue-600">
+                 <span>🖼️ גלריה</span>
+                 <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(${order.id}, event)" />
+               </label>
+             </div>`;
+        const linkMeta = signedLinkMeta[order.id];
+        const hasValidSignedLink = !!(linkMeta && Date.now() < linkMeta.expiresAt);
+        const signedLinkBadge = hasValidSignedLink
+          ? `<div class="mt-1.5 inline-flex items-center gap-2 bg-indigo-50 border border-indigo-200 text-indigo-800 text-[11px] px-2 py-0.5 rounded-full">
+               <span>🔗 קישור זמני נוצר (עד ${new Date(linkMeta.expiresAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })})</span>
+               <button onclick="copyExistingSignedLink(${order.id})" class="underline font-semibold">העתק</button>
+             </div>`
+          : '';
+        const courierInfoBlock = order.courierPhone ? `
+          <div class="mt-2 inline-flex flex-wrap items-center gap-2 bg-purple-50 border border-purple-200 rounded-lg px-2.5 py-1 text-xs text-purple-900">
+            <span>🛵 <strong>שליח:</strong> ${order.courierName || 'שליח'} (${order.courierPhone})</span>
+            <a href="tel:${order.courierPhone}" class="underline font-medium">חייג</a>
+            <span>·</span>
+            <a href="https://wa.me/${cleanPhoneForWa(order.courierPhone)}?text=${encodeURIComponent(`שלום ${order.courierName || ''}, לגבי משלוח הזמנה #${order.id} עבור ${order.recipientFamily || order.customer} (${order.address || ''})`)}" target="_blank" class="underline font-medium">וואטסאפ לשליח</a>
+            <span>·</span>
+            <button onclick="openCourierModal(${order.id})" class="text-purple-700 underline">ערוך</button>
+          </div>
+        ` : '';
+        const paymentsText = (order.payments && order.payments.length > 0)
+          ? order.payments.map(p => `${p.method}: ₪${p.amount} (${p.ref})`).join(' · ')
+          : 'טרם נרשמו תשלומים';
+        const waMessage = customerOpenCount > 1
+          ? `שלום ${order.customer}, תודה שהזמנתם מאיתנו! להזמנה #${order.id} (${formatDateHe(orderDateIso)}) נותרה יתרה של ₪${bal}, ובסה"כ יש לכם ${customerOpenCount} הזמנות פתוחות ביתרה מצטברת של ₪${customerTotalBal}.`
+          : `שלום ${order.customer}, תודה שהזמנתם מאיתנו! להזמנה #${order.id} (${formatDateHe(orderDateIso)}) נותרה יתרה של ₪${bal}.`;
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex gap-3 min-w-0">
+                ${photoBlock}
+                <div class="min-w-0">
+                  ${isPendingSiteOrder(order) ? `
+                    <div class="mb-2 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-xs font-bold text-amber-900">📥 הזמנה חדשה מהאתר — ממתינה לאישור קבלה</span>
+                      <button onclick="approveOrderReceipt(${order.id})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1 rounded-lg">
+                        ✓ אישור קבלה
+                      </button>
+                    </div>
+                  ` : ''}
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-slate-400">#${order.id}</span>
+                    <button type="button" title="הצג את כל ההזמנות של מזמין זה" onclick="selectCustomerFilter(${JSON.stringify(order.customer)}, ${JSON.stringify(order.phone || '')})" class="font-bold text-slate-900 hover:text-indigo-700 hover:underline text-right">${order.customer}</button>
+                    <span class="text-xs ${statusObj.color} px-2 py-0.5 rounded-full font-medium">${statusObj.label}</span>
+                    ${balanceBadge}
+                  </div>
+                  ${totalDebtBadge}
+                  <div class="text-sm text-slate-700 mt-1">${order.items}</div>
+                  <div class="text-xs text-slate-600 mt-1">
+                    📦 <strong>נמען:</strong> ${order.recipientFamily || order.customer} · ${order.type} (${order.address || 'ללא כתובת'}) · 📞 ${order.recipientPhone || order.phone || '—'}
+                  </div>
+                  <div class="text-xs text-slate-500 mt-0.5">📅 ${formatDateHe(orderDateIso)} · 🕒 יעד: ${order.time || '—'}${formatPrepTimeLabel(order) ? ` · 👨‍🍳 הכנה: ${formatPrepTimeLabel(order)}` : ''} · מזמין: ${order.phone || '—'}</div>
+                  ${order.greeting ? `<div class="text-xs text-emerald-800 bg-emerald-50/70 inline-block px-2 py-0.5 rounded mt-1">💌 ברכה: ${order.greeting}</div>` : ''}
+                  ${order.notes ? `<div class="text-xs text-amber-700 mt-1">⚠️ ${order.notes}</div>` : ''}
+                  ${signedLinkBadge}
+                  ${courierInfoBlock}
+                  <div class="text-[11px] text-slate-400 mt-1.5">תשלומים: ${paymentsText}</div>
+                </div>
+              </div>
+              <div class="flex flex-col gap-1 shrink-0">
+                <button onclick="openEditModal(${order.id})" class="text-slate-600 hover:text-slate-900 text-xs px-2 py-1 rounded hover:bg-slate-100">✏️ ערוך</button>
+                <button onclick="deleteOrder(${order.id})" class="text-slate-400 hover:text-rose-600 text-xs px-2 py-1 rounded hover:bg-rose-50">🗑️ מחק</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2 mt-3 pt-3 border-t border-slate-100">
+              ${prevStatus ? `<button onclick="revertStatus(${order.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-medium px-3 py-1.5 rounded-lg">→ החזר ל: ${prevStatus.label}</button>` : ''}
+              ${nextStatus ? `<button onclick="advanceStatus(${order.id})" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-3 py-1.5 rounded-lg">העבר ל: ${nextStatus.label} ←</button>` : `<span class="text-xs text-emerald-600 font-medium py-1.5">✓ הושלם תפעולית</span>`}
+              <button onclick="printCourierSlip(${order.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium px-3 py-1.5 rounded-lg">🖨️ הדפס לשליח</button>
+              ${order.photoUrl ? `<button onclick="sendPhotoToCustomer(${order.id})" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-medium px-3 py-1.5 rounded-lg">📤 שלח תמונה ללקוח</button>` : ''}
+              ${order.photoPath ? `<button onclick="shareSignedPhotoLink(${order.id})" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-medium px-3 py-1.5 rounded-lg">${hasValidSignedLink ? '🔄 חדש קישור (24 שעות)' : '🔗 קישור תמונה (24 שעות)'}</button>` : ''}
+              ${bal > 0 ? `<button onclick="openPaymentModal(${order.id})" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-medium px-3 py-1.5 rounded-lg">+ רשום תשלום</button>` : ''}
+              <a href="${EASYCOUNT_APP_URL}" target="_blank" rel="noopener" class="bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-xs font-medium px-3 py-1.5 rounded-lg">🧾 פתח איזיקאונט</a>
+              <a href="https://wa.me/${cleanPhoneForWa(order.phone)}?text=${encodeURIComponent(waMessage)}" target="_blank" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium px-3 py-1.5 rounded-lg">וואטסאפ ללקוח</a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    (async function boot() {
+      const cfg = getEffectiveSupabaseConfig();
+      document.getElementById('auth-sb-url').value = cfg.url;
+      document.getElementById('auth-sb-key').value = cfg.key;
+      if (!cfg.url || !cfg.key || cfg.url.includes('YOUR-PROJECT') || cfg.key === 'YOUR-ANON-KEY' || !window.supabase) return;
+      sbClient = window.supabase.createClient(cfg.url, cfg.key);
+      const { data: { session } } = await sbClient.auth.getSession();
+      if (session) {
+        await handleAuthenticated(session);
+      }
+      sbClient.auth.onAuthStateChange(async (_event, session) => {
+        if (session) {
+          await handleAuthenticated(session);
+        } else {
+          currentSession = null;
+          document.getElementById('app-shell').classList.add('hidden');
+          document.getElementById('auth-gate').classList.remove('hidden');
+        }
+      });
+    })();
+    if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+  </script>
+</body>
+</html>
