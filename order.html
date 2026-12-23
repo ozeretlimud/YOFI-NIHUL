@@ -86,6 +86,7 @@
       border-radius: 10px;
       display: none;
       font-size: 0.95rem;
+      white-space: pre-line;
     }
     .msg.ok { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
     .msg.err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
@@ -160,77 +161,75 @@
   </div>
 
   <script>
-  const SUPABASE_URL = 'https://aunhenlliswwaxjcadnv.supabase.co';
-  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF1bmhlbmxsaXN3d2F4amNhZG52Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NDU3OTAsImV4cCI6MjExMzQyMTc5MH0.Y7HeA1FSQq_2JWkWCaMNYr3ZVuj2gsZl20ddwIV8mic
-'; // הדבק כאן את המפתח בתוך הגרשיים
+    const SUPABASE_URL = 'https://aunhenlliswwaxjcadnv.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF1bmhlbmxsaXN3d2F4amNhZG52Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NDU3OTAsImV4cCI6MjExMzQyMTc5MH0.Y7HeA1FSQq_2JWkWCaMNYr3ZVuj2gsZl20ddwIV8mic';
 
-  const form = document.getElementById('orderForm');
-  const btn = document.getElementById('submitBtn');
-  const msg = document.getElementById('statusMsg');
+    const form = document.getElementById('orderForm');
+    const btn = document.getElementById('submitBtn');
+    const msg = document.getElementById('statusMsg');
 
-  function showMsg(type, text) {
-    msg.className = 'msg ' + type;
-    msg.textContent = text;
-    msg.style.display = 'block';
-  }
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    btn.disabled = true;
-    showMsg('ok', 'שולח הזמנה...');
-
-    const priceVal = form.price.value.trim();
-    const orderNotes = form.order_notes.value.trim();
-    const recName = form.recipient_name.value.trim();
-    const recPhone = form.recipient_phone.value.trim();
-    const recAddr = form.recipient_address.value.trim();
-    const greeting = form.greeting.value.trim();
-
-    const detailsLines = [];
-    if (priceVal) detailsLines.push(`מחיר מגש: ₪${priceVal}`);
-    if (recName) detailsLines.push(`שם המקבל: ${recName}`);
-    if (recPhone) detailsLines.push(`טלפון המקבל: ${recPhone}`);
-    if (recAddr) detailsLines.push(`כתובת למשלוח: ${recAddr}`);
-    if (orderNotes) detailsLines.push(`הערות להזמנה: ${orderNotes}`);
-    if (greeting) detailsLines.push(`ברכה מצורפת:\n${greeting}`);
-
-    const payload = {
-      customer_name: form.customer_name.value.trim(),
-      phone: form.phone.value.trim(),
-      event_date: form.event_date.value,
-      platter_type: form.platter_type.value.trim() || 'מגש פירות מעוצב',
-      notes: detailsLines.join('\n') || null,
-      status: 'הזמנה חדשה (מהאתר)'
-    };
-
-    try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/orders`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) {
-        const errText = await res.text();
-        showMsg('err', `שגיאה בשמירה (${res.status}): ${errText || 'בדוק הרשאות/עמודות ב-Supabase'}`);
-        btn.disabled = false;
-        return;
-      }
-
-      form.reset();
-      showMsg('ok', 'ההזמנה התקבלה בהצלחה! נחזור אליך בהקדם לאישור.');
-    } catch (err) {
-      showMsg('err', `שגיאת רשת/חסימה: ${err.message || err}`);
-    } finally {
-      btn.disabled = false;
+    function showMsg(type, text) {
+      msg.className = 'msg ' + type;
+      msg.textContent = text;
+      msg.style.display = 'block';
     }
-  });
-</script>
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      showMsg('ok', 'שולח הזמנה...');
+
+      const priceVal = form.price.value.trim();
+      const orderNotes = form.order_notes.value.trim();
+      const recName = form.recipient_name.value.trim();
+      const recPhone = form.recipient_phone.value.trim();
+      const recAddr = form.recipient_address.value.trim();
+      const greeting = form.greeting.value.trim();
+
+      const detailsLines = [];
+      if (priceVal) detailsLines.push(`מחיר מגש: ₪${priceVal}`);
+      if (recName) detailsLines.push(`שם המקבל: ${recName}`);
+      if (recPhone) detailsLines.push(`טלפון המקבל: ${recPhone}`);
+      if (recAddr) detailsLines.push(`כתובת למשלוח: ${recAddr}`);
+      if (orderNotes) detailsLines.push(`הערות להזמנה: ${orderNotes}`);
+      if (greeting) detailsLines.push(`ברכה מצורפת:\n${greeting}`);
+
+      const payload = {
+        customer_name: form.customer_name.value.trim(),
+        phone: form.phone.value.trim(),
+        event_date: form.event_date.value,
+        platter_type: form.platter_type.value.trim() || 'מגש פירות מעוצב',
+        notes: detailsLines.join('\n') || null,
+        status: 'הזמנה חדשה (מהאתר)'
+      };
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/orders`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          showMsg('err', `שגיאה בשמירה (${res.status}): ${errText || 'בדוק הרשאות/עמודות ב-Supabase'}`);
+          btn.disabled = false;
+          return;
+        }
+
+        form.reset();
+        showMsg('ok', 'ההזמנה התקבלה בהצלחה! נחזור אליך בהקדם לאישור.');
+      } catch (err) {
+        showMsg('err', `שגיאת רשת/חסימה: ${err.message || err}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>
