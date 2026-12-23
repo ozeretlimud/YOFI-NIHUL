@@ -10,7 +10,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Heebo', sans-serif; }
-
     /* הדפסת פתקית קטנה לשליח (ללא דף ברכה) */
     #print-slip { display: none; }
     @media print {
@@ -34,13 +33,11 @@
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen pb-24">
-
   <!-- Auth Gate Screen -->
   <div id="auth-gate" class="min-h-screen flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-sm">
       <h1 class="text-xl font-bold text-slate-900">היופי שבאירוע — כניסה למערכת</h1>
       <p class="text-xs text-slate-500 mt-1 mb-5">התחברו עם האימייל והסיסמה שהוגדרו עבורכם לגישה להזמנות, תשלומים ותמונות.</p>
-
       <div id="auth-connection-fields" class="hidden space-y-3 text-sm mb-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
         <div>
           <label class="block text-xs font-medium text-slate-700 mb-1">Supabase URL</label>
@@ -51,13 +48,11 @@
           <input id="auth-sb-key" type="password" placeholder="sb_publishable_... / eyJ..." class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white" />
         </div>
       </div>
-
       <div class="flex justify-end mb-2">
         <button type="button" onclick="toggleAuthConnectionFields()" class="text-xs text-slate-500 hover:text-slate-800 underline">
           הגדרות חיבור
         </button>
       </div>
-
       <div class="space-y-3 text-sm">
         <div>
           <label class="block text-xs font-medium text-slate-700 mb-1">אימייל</label>
@@ -68,9 +63,7 @@
           <input id="auth-password" type="password" placeholder="••••••••" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
         </div>
       </div>
-
       <div id="auth-feedback" class="hidden mt-3 text-xs rounded-lg p-2.5 bg-slate-100 text-slate-700"></div>
-
       <div class="flex flex-col gap-2 mt-5">
         <button onclick="signInWithPassword()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg text-sm font-medium">
           כניסה עם סיסמה
@@ -81,7 +74,6 @@
       </div>
     </div>
   </div>
-
   <!-- Main App Shell (Hidden until authenticated) -->
   <div id="app-shell" class="hidden">
     <!-- Header -->
@@ -119,7 +111,6 @@
           </button>
         </div>
       </div>
-
       <!-- Navigation Tabs -->
       <div class="max-w-5xl mx-auto px-4 flex flex-wrap gap-4 text-sm font-medium border-t border-slate-100">
         <button id="tab-today" onclick="switchTab('today')" class="py-2.5 border-b-2 border-emerald-600 text-emerald-700">
@@ -134,9 +125,11 @@
         <button id="tab-all" onclick="switchTab('all')" class="py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-700">
           כל ההזמנות (<span id="count-all">0</span>)
         </button>
+        <button id="tab-pending" onclick="switchTab('pending')" class="py-2.5 border-b-2 border-transparent text-amber-700 hover:text-amber-800 flex items-center gap-1.5">
+          ממתינות לאישור (<span id="count-pending" class="text-[11px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold">0</span>)
+        </button>
       </div>
     </header>
-
     <!-- Main Content -->
     <main class="max-w-5xl mx-auto px-4 py-4">
       <!-- Daily Prep Alert Banner -->
@@ -149,7 +142,6 @@
           סגור תזכורת
         </button>
       </div>
-
       <!-- Overdue Orders Banner -->
       <div id="overdue-alert-banner" class="hidden mb-4 bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div>
@@ -158,7 +150,6 @@
         </div>
         <button onclick="switchTab('all')" class="underline font-semibold">הצג הכל</button>
       </div>
-
       <!-- Summary KPI Strip -->
       <div class="grid grid-cols-3 gap-3 mb-4">
         <div class="bg-white p-3 rounded-xl border border-slate-200">
@@ -174,27 +165,22 @@
           <div id="kpi-photos" class="text-xl font-bold text-amber-600">0</div>
         </div>
       </div>
-
       <!-- Optional Date Filter in "All" Tab -->
       <div id="all-date-filter-bar" class="hidden mb-3 flex flex-wrap items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 text-xs">
         <span class="font-medium text-slate-700">סינון לפי תאריך:</span>
         <input id="filter-date-input" type="date" onchange="render()" class="border border-slate-300 rounded-lg px-2.5 py-1 bg-white" />
         <button onclick="clearDateFilter()" class="text-slate-600 hover:text-slate-900 underline">נקה סינון</button>
       </div>
-
       <!-- Orders List -->
       <div id="orders-container" class="space-y-3"></div>
     </main>
   </div>
-
   <!-- Print Slip Container (Courier Label) -->
   <div id="print-slip"></div>
-
   <!-- Modal: Create / Edit Order -->
   <div id="order-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl my-auto">
       <h2 id="order-modal-title" class="text-lg font-bold mb-3">עריכת הזמנה</h2>
-
       <div class="space-y-3 text-sm max-h-[75vh] overflow-y-auto pl-1">
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
           <div class="text-xs font-bold text-slate-700">פרטי המזמין</div>
@@ -209,7 +195,6 @@
             </div>
           </div>
         </div>
-
         <div class="bg-blue-50/60 p-3 rounded-xl border border-blue-200 space-y-2.5">
           <div class="text-xs font-bold text-blue-900">פרטי משלוח / נמען (נפרד מהמזמין)</div>
           <div class="grid grid-cols-2 gap-2">
@@ -236,7 +221,6 @@
             </div>
           </div>
         </div>
-
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="block text-xs text-slate-600 mb-1">תאריך יעד</label>
@@ -251,30 +235,25 @@
             <input id="ord-total" type="number" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
           </div>
         </div>
-
         <div>
           <label class="block text-xs text-slate-600 mb-1">מהות ההזמנה / פירוט המגשים *</label>
           <input id="ord-items" type="text" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
         </div>
-
         <div>
           <label class="block text-xs text-slate-600 mb-1">דף ברכה (לתיעוד והכנה — לא יודפס לשליח)</label>
           <textarea id="ord-greeting" rows="2" placeholder="לדוגמה: מזל טוב להולדת הבת..." class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
         </div>
-
         <div>
           <label class="block text-xs text-slate-600 mb-1">הערות / כשרות / אלרגיות</label>
           <input id="ord-notes" type="text" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
         </div>
       </div>
-
       <div class="flex gap-2 mt-4 pt-3 border-t border-slate-100">
         <button onclick="saveOrderEdit()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-sm font-medium">שמור הזמנה</button>
         <button onclick="closeOrderModal()" class="flex-1 bg-slate-100 text-slate-700 py-2 rounded-lg text-sm font-medium">ביטול</button>
       </div>
     </div>
   </div>
-
   <!-- Modal: Add Payment -->
   <div id="payment-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl">
@@ -306,7 +285,6 @@
       </div>
     </div>
   </div>
-
   <!-- Modal: Assign Courier -->
   <div id="courier-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl">
@@ -328,7 +306,6 @@
       </div>
     </div>
   </div>
-
   <!-- Modal: Smart AI Intake -->
   <div id="intake-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
@@ -341,7 +318,6 @@
       </div>
     </div>
   </div>
-
   <script>
     // =========================================================================
     //  <<< כאן מטמיעים את הפרטים מ-Supabase (Project Settings -> API Keys) >>>
@@ -349,12 +325,10 @@
     const DEFAULT_SB_URL = 'https://aunhenlliswwaxjcadnv.supabase.co';
     const DEFAULT_SB_ANON_KEY = 'sb_publishable_FUtrULxRGiLGFd3UKg5j-A_i8f-ToB8';
     const EASYCOUNT_APP_URL = 'https://www.ezcount.co.il/';
-
     const STORAGE_KEY = 'yofi_shebaerua_orders_v1';
     const SB_CONFIG_KEY = 'yofi_shebaerua_sb_config_v1';
     const ALERT_DISMISSED_KEY = 'yofi_alert_dismissed_date_v1';
     const PHOTO_BUCKET = 'order-photos';
-
     const STATUS_FLOW = [
       { key: 'new', label: 'התקבלה', color: 'bg-slate-100 text-slate-700' },
       { key: 'in_prep', label: 'בהכנה', color: 'bg-blue-100 text-blue-700' },
@@ -362,7 +336,6 @@
       { key: 'handed_to_courier', label: 'נמסר לשליח', color: 'bg-purple-100 text-purple-700' },
       { key: 'delivered', label: 'נמסר ללקוח', color: 'bg-emerald-100 text-emerald-700' }
     ];
-
     let orders = [];
     let activeTab = 'today';
     let editingOrderId = null;
@@ -371,14 +344,12 @@
     let hasSentBrowserNotificationToday = false;
     const runtimePhotoFiles = {};
     const signedLinkMeta = {};
-
     let sbClient = null;
     let currentSession = null;
     let realtimeChannel = null;
     let pollTimer = null;
     let pullDebounceTimer = null;
     let isSyncing = false;
-
     function getLocalDateIso(offsetDays = 0) {
       const d = new Date();
       d.setDate(d.getDate() + offsetDays);
@@ -387,18 +358,15 @@
       const day = String(d.getDate()).padStart(2, '0');
       return `${y}-${m}-${day}`;
     }
-
     function formatDateHe(iso) {
       if (!iso) return '—';
       const [y, m, d] = iso.split('-');
       if (!y || !m || !d) return iso;
       return `${d}/${m}/${y}`;
     }
-
     function toggleAuthConnectionFields() {
       document.getElementById('auth-connection-fields').classList.toggle('hidden');
     }
-
     function getSupabaseConfig() {
       try {
         return JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || '{}');
@@ -406,7 +374,6 @@
         return {};
       }
     }
-
     function getEffectiveSupabaseConfig() {
       const saved = getSupabaseConfig();
       return {
@@ -414,33 +381,27 @@
         key: (saved.key || DEFAULT_SB_ANON_KEY || '').trim()
       };
     }
-
     function saveSupabaseConfigFromInputs() {
       const inputUrl = document.getElementById('auth-sb-url').value.trim().replace(/\/+$/, '');
       const inputKey = document.getElementById('auth-sb-key').value.trim();
       const current = getEffectiveSupabaseConfig();
-
       const url = inputUrl || current.url;
       const key = inputKey || current.key;
-
       if (!url || !key || url.includes('YOUR-PROJECT') || key === 'YOUR-ANON-KEY') {
         showAuthFeedback('יש להגדיר תחילה כתובת ומפתח תקינים של Supabase.', true);
         document.getElementById('auth-connection-fields').classList.remove('hidden');
         return null;
       }
-
       localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url, key }));
       sbClient = window.supabase.createClient(url, key);
       return sbClient;
     }
-
     function showAuthFeedback(msg, isError = false) {
       const el = document.getElementById('auth-feedback');
       el.innerText = msg;
       el.className = `mt-3 text-xs rounded-lg p-2.5 ${isError ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`;
       el.classList.remove('hidden');
     }
-
     async function signInWithPassword() {
       const client = saveSupabaseConfigFromInputs();
       if (!client) return;
@@ -457,7 +418,6 @@
       }
       await handleAuthenticated(data.session);
     }
-
     async function sendMagicLink() {
       const client = saveSupabaseConfigFromInputs();
       if (!client) return;
@@ -476,7 +436,6 @@
       }
       showAuthFeedback('נשלח קישור התחברות למייל. פתחו אותו באותו דפדפן.');
     }
-
     async function signOutApp() {
       if (realtimeChannel && sbClient) {
         sbClient.removeChannel(realtimeChannel);
@@ -488,21 +447,18 @@
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('auth-gate').classList.remove('hidden');
     }
-
     async function handleAuthenticated(session) {
       if (!session) return;
       currentSession = session;
       document.getElementById('auth-gate').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
       document.getElementById('user-email-badge').innerText = `מחובר: ${session.user.email || ''}`;
-
       loadLocalCacheFallback();
       initSupabaseRealtime();
       await pullFromSupabase(true);
       render();
       evaluateDailyPrepAlerts(true);
     }
-
     function loadLocalCacheFallback() {
       try {
         const cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -511,20 +467,17 @@
         }
       } catch {}
     }
-
     function updateSyncBadge(text, cls = 'bg-slate-100 text-slate-600 border-slate-200') {
       const el = document.getElementById('sync-badge');
       el.innerText = text;
       el.className = `text-[11px] px-2 py-0.5 rounded-full border ${cls}`;
     }
-
     function initSupabaseRealtime() {
       if (!sbClient || !currentSession) return;
       if (realtimeChannel) {
         sbClient.removeChannel(realtimeChannel);
         realtimeChannel = null;
       }
-
       realtimeChannel = sbClient
         .channel('orders-realtime-auth')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, schedulePullFromSupabase)
@@ -536,12 +489,10 @@
             updateSyncBadge('סנכרון מחזורי (גיבוי)', 'bg-amber-50 text-amber-700 border-amber-200');
           }
         });
-
       if (pollTimer) clearInterval(pollTimer);
       pollTimer = setInterval(() => {
         if (!document.hidden && currentSession) pullFromSupabase(true);
       }, 15000);
-
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && currentSession) {
           pullFromSupabase(true);
@@ -549,13 +500,11 @@
         }
       });
     }
-
     function schedulePullFromSupabase() {
       if (isSyncing || !currentSession) return;
       clearTimeout(pullDebounceTimer);
       pullDebounceTimer = setTimeout(() => pullFromSupabase(true), 250);
     }
-
     async function compressImageForUpload(file, maxWidth = 1280, quality = 0.82) {
       return new Promise((resolve) => {
         const img = new Image();
@@ -579,20 +528,16 @@
         img.src = url;
       });
     }
-
     async function uploadOrderPhotoToStorage(orderId, file) {
       if (!sbClient || !currentSession) throw new Error('יש להתחבר תחילה');
       const compressed = await compressImageForUpload(file);
       const path = `order-${orderId}/current.jpg`;
-
       const { error: uploadError } = await sbClient.storage
         .from(PHOTO_BUCKET)
         .upload(path, compressed, { contentType: 'image/jpeg', upsert: true });
-
       if (uploadError) throw uploadError;
       return path;
     }
-
     async function resolveSignedPhotoUrl(storagePath) {
       if (!storagePath || !sbClient || !currentSession) return null;
       if (storagePath.startsWith('data:') || storagePath.startsWith('blob:')) return storagePath;
@@ -602,18 +547,15 @@
       if (error) return null;
       return data?.signedUrl || null;
     }
-
     async function replaceOrderPhoto(orderId, event) {
       await handlePhotoUpload(orderId, event);
       delete signedLinkMeta[orderId];
       render();
     }
-
     async function deleteOrderPhoto(orderId) {
       const order = orders.find(o => o.id === orderId);
       if (!order) return;
       if (!confirm(`למחוק את תמונת היציאה של הזמנה #${order.id}?`)) return;
-
       try {
         if (sbClient && currentSession && order.photoPath) {
           updateSyncBadge('מוחק תמונה...', 'bg-indigo-50 text-indigo-700 border-indigo-200');
@@ -622,12 +564,10 @@
             .remove([order.photoPath]);
           if (rmErr) throw rmErr;
         }
-
         delete runtimePhotoFiles[orderId];
         delete signedLinkMeta[orderId];
         order.photoPath = null;
         order.photoUrl = null;
-
         saveOrders();
         render();
       } catch (err) {
@@ -635,7 +575,6 @@
         updateSyncBadge('שגיאת מחיקה', 'bg-rose-50 text-rose-700 border-rose-200');
       }
     }
-
     async function shareSignedPhotoLink(orderId) {
       const order = orders.find(o => o.id === orderId);
       if (!order || !order.photoPath) {
@@ -646,30 +585,23 @@
         alert('יש להתחבר ל-Supabase תחילה.');
         return;
       }
-
       const expiresInSeconds = 60 * 60 * 24;
       const { data, error } = await sbClient.storage
         .from(PHOTO_BUCKET)
         .createSignedUrl(order.photoPath, expiresInSeconds);
-
       if (error || !data?.signedUrl) {
         alert('שגיאה ביצירת קישור זמני: ' + (error?.message || 'לא ידוע'));
         return;
       }
-
       const expiresAt = Date.now() + expiresInSeconds * 1000;
       signedLinkMeta[orderId] = { url: data.signedUrl, expiresAt };
-
       try {
         await navigator.clipboard.writeText(data.signedUrl);
       } catch {}
-
       render();
-
       const message = `שלום ${order.customer}! המגש של הזמנה #${order.id} מוכן וצולם ממש לפני היציאה למשלוח 🍓🍍\nצפייה בתמונה (תקף ל-24 שעות): ${data.signedUrl}`;
       window.open(`https://wa.me/${cleanPhoneForWa(order.phone)}?text=${encodeURIComponent(message)}`, '_blank');
     }
-
     async function copyExistingSignedLink(orderId) {
       const meta = signedLinkMeta[orderId];
       if (!meta || Date.now() > meta.expiresAt) {
@@ -683,7 +615,6 @@
         prompt('העתק את הקישור הזמני:', meta.url);
       }
     }
-
     async function syncToSupabase() {
       if (!sbClient || !currentSession) return;
       isSyncing = true;
@@ -709,10 +640,8 @@
           courier_name: o.courierName || '',
           courier_phone: o.courierPhone || ''
         }));
-
         const { error: ordErr } = await sbClient.from('orders').upsert(orderRows, { onConflict: 'id' });
         if (ordErr) throw ordErr;
-
         const paymentRows = [];
         orders.forEach(o => {
           (o.payments || []).forEach((p, idx) => {
@@ -726,12 +655,10 @@
             });
           });
         });
-
         if (paymentRows.length > 0) {
           const { error: payErr } = await sbClient.from('payments').upsert(paymentRows, { onConflict: 'id' });
           if (payErr) throw payErr;
         }
-
         updateSyncBadge('מחובר בזמן אמת', 'bg-emerald-50 text-emerald-700 border-emerald-200');
       } catch (err) {
         console.error(err);
@@ -740,7 +667,6 @@
         isSyncing = false;
       }
     }
-
     async function pullFromSupabase(silent = false) {
       if (!sbClient || !currentSession) return;
       try {
@@ -750,7 +676,6 @@
         ]);
         if (ordErr) throw ordErr;
         if (payErr) throw payErr;
-
         const paymentsByOrder = {};
         (sbPayments || []).forEach(p => {
           paymentsByOrder[p.order_id] = paymentsByOrder[p.order_id] || [];
@@ -762,7 +687,6 @@
             paidAt: p.paid_at
           });
         });
-
         const todayIso = getLocalDateIso(0);
         const mapped = await Promise.all((sbOrders || []).map(async (o) => {
           const photoPath = o.photo_url || null;
@@ -786,10 +710,10 @@
             photoUrl: signedUrl,
             courierName: o.courier_name || '',
             courierPhone: o.courier_phone || '',
+            receipt_confirmed_at: o.receipt_confirmed_at || null,
             payments: paymentsByOrder[o.id] || []
           };
         }));
-
         orders = mapped;
         saveOrders(false);
         render();
@@ -800,7 +724,6 @@
         updateSyncBadge('שגיאת סנכרון', 'bg-rose-50 text-rose-700 border-rose-200');
       }
     }
-
     function downloadCSV(filename, headers, rows) {
       const escape = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const csv = '\uFEFF' + [headers.map(escape).join(','), ...rows.map(r => r.map(escape).join(','))].join('\r\n');
@@ -812,7 +735,6 @@
       a.click();
       URL.revokeObjectURL(url);
     }
-
     function exportOrdersCSV() {
       const todayIso = getLocalDateIso(0);
       const headers = [
@@ -831,7 +753,6 @@
       });
       downloadCSV('orders.csv', headers, rows);
     }
-
     function exportPaymentsCSV() {
       const headers = ['מזהה תשלום', 'מספר הזמנה', 'מזמין', 'סכום', 'אמצעי תשלום', 'אסמכתא/קבלה', 'תאריך'];
       const rows = [];
@@ -842,7 +763,6 @@
       });
       downloadCSV('payments.csv', headers, rows);
     }
-
     function saveOrders(shouldSync = true) {
       try {
         const slimOrders = orders.map(o => ({ ...o, photoUrl: null }));
@@ -850,48 +770,49 @@
       } catch {}
       if (shouldSync) syncToSupabase();
     }
-
     function normalizePhone(phone) { return (phone || '').replace(/[^0-9]/g, ''); }
     function getPaidTotal(order) { return (order.payments || []).reduce((sum, p) => sum + Number(p.amount), 0); }
     function getBalance(order) { return Number(order.total || 0) - getPaidTotal(order); }
-
     function getCustomerTotalBalance(phone) {
       const clean = normalizePhone(phone);
       if (!clean) return 0;
       return orders.filter(o => normalizePhone(o.phone) === clean).reduce((sum, o) => sum + Math.max(0, getBalance(o)), 0);
     }
-
     function getCustomerOpenOrdersCount(phone) {
       const clean = normalizePhone(phone);
       if (!clean) return 0;
       return orders.filter(o => normalizePhone(o.phone) === clean && getBalance(o) > 0).length;
     }
-
     function cleanPhoneForWa(phone) {
       const digits = normalizePhone(phone);
       return digits.startsWith('0') ? '972' + digits.slice(1) : digits;
     }
-
     function switchTab(tab) {
       activeTab = tab;
-      ['today', 'tomorrow', 'unpaid', 'all'].forEach(t => {
+      ['today', 'tomorrow', 'unpaid', 'all', 'pending'].forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
-        btn.className = t === tab ? 'py-2.5 border-b-2 border-emerald-600 text-emerald-700' : 'py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-700';
+        if (!btn) return;
+        if (t === 'pending') {
+          btn.className = t === tab
+            ? 'py-2.5 border-b-2 border-amber-600 text-amber-800 flex items-center gap-1.5 font-bold'
+            : 'py-2.5 border-b-2 border-transparent text-amber-700 hover:text-amber-800 flex items-center gap-1.5';
+        } else {
+          btn.className = t === tab
+            ? 'py-2.5 border-b-2 border-emerald-600 text-emerald-700'
+            : 'py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-700';
+        }
       });
       document.getElementById('all-date-filter-bar').classList.toggle('hidden', tab !== 'all');
       render();
     }
-
     function clearDateFilter() {
       document.getElementById('filter-date-input').value = '';
       render();
     }
-
     function dismissDailyAlert() {
       localStorage.setItem(ALERT_DISMISSED_KEY, getLocalDateIso(0));
       document.getElementById('daily-alert-banner').classList.add('hidden');
     }
-
     async function requestNotificationPermissionManual() {
       if (!('Notification' in window)) {
         alert('הדפדפן הזה לא תומך בהתראות מערכת.');
@@ -906,15 +827,12 @@
         alert('ההרשאה להתראות נחסמה או לא אושרה.');
       }
     }
-
     function evaluateDailyPrepAlerts(allowBrowserNotif = false) {
       const todayIso = getLocalDateIso(0);
       const pendingToday = orders
         .filter(o => (o.targetDate || todayIso) === todayIso && ['new', 'in_prep'].includes(o.status))
         .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-
       const overdue = orders.filter(o => (o.targetDate || todayIso) < todayIso && o.status !== 'delivered');
-
       const overdueBanner = document.getElementById('overdue-alert-banner');
       if (overdue.length > 0) {
         document.getElementById('overdue-alert-text').innerText = `${overdue.length} הזמנות (${overdue.map(o => `#${o.id}`).join(', ')})`;
@@ -922,16 +840,13 @@
       } else {
         overdueBanner.classList.add('hidden');
       }
-
       const banner = document.getElementById('daily-alert-banner');
       const dismissedDate = localStorage.getItem(ALERT_DISMISSED_KEY);
-
       if (pendingToday.length > 0 && dismissedDate !== todayIso) {
         const nextOrder = pendingToday[0];
         const summary = `יש ${pendingToday.length} הזמנות להכנה היום (${formatDateHe(todayIso)}) — הראשונה ב-${nextOrder.time || '—'} עבור ${nextOrder.customer}.`;
         document.getElementById('daily-alert-text').innerText = summary;
         banner.classList.remove('hidden');
-
         if (allowBrowserNotif && !hasSentBrowserNotificationToday && 'Notification' in window && Notification.permission === 'granted') {
           hasSentBrowserNotificationToday = true;
           try {
@@ -942,12 +857,10 @@
         banner.classList.add('hidden');
       }
     }
-
     function openEditModal(orderId) {
       editingOrderId = orderId;
       const order = orderId ? orders.find(o => o.id === orderId) : null;
       const defaultDate = activeTab === 'tomorrow' ? getLocalDateIso(1) : getLocalDateIso(0);
-
       document.getElementById('order-modal-title').innerText = order ? `עריכת הזמנה #${order.id}` : 'הזמנה חדשה';
       document.getElementById('ord-customer').value = order?.customer || '';
       document.getElementById('ord-phone').value = order?.phone || '';
@@ -963,15 +876,12 @@
       document.getElementById('ord-notes').value = order?.notes || '';
       document.getElementById('order-modal').classList.remove('hidden');
     }
-
     function closeOrderModal() { document.getElementById('order-modal').classList.add('hidden'); editingOrderId = null; }
-
     function saveOrderEdit() {
       const customer = document.getElementById('ord-customer').value.trim();
       const phone = document.getElementById('ord-phone').value.trim();
       const items = document.getElementById('ord-items').value.trim();
       if (!customer || !items) { alert('נא למלא שם מזמין ומהות ההזמנה.'); return; }
-
       const payload = {
         customer, phone,
         type: document.getElementById('ord-type').value,
@@ -985,7 +895,6 @@
         greeting: document.getElementById('ord-greeting').value.trim(),
         notes: document.getElementById('ord-notes').value.trim()
       };
-
       if (editingOrderId) {
         const idx = orders.findIndex(o => o.id === editingOrderId);
         if (idx !== -1) orders[idx] = { ...orders[idx], ...payload };
@@ -998,7 +907,6 @@
       render();
       evaluateDailyPrepAlerts(false);
     }
-
     async function deleteOrder(orderId) {
       const order = orders.find(o => o.id === orderId);
       if (!order) return;
@@ -1009,7 +917,6 @@
         if (sbClient) await sbClient.from('orders').delete().eq('id', orderId);
       }
     }
-
     function printCourierSlip(orderId) {
       const order = orders.find(o => o.id === orderId);
       if (!order) return;
@@ -1029,7 +936,6 @@
       `;
       window.print();
     }
-
     async function sendPhotoToCustomer(orderId) {
       const order = orders.find(o => o.id === orderId);
       if (!order || !order.photoUrl) return;
@@ -1040,7 +946,6 @@
       }
       window.open(`https://wa.me/${cleanPhoneForWa(order.phone)}?text=${encodeURIComponent(message)}`, '_blank');
     }
-
     function advanceStatus(orderId) {
       const order = orders.find(o => o.id === orderId);
       if (!order) return;
@@ -1058,7 +963,6 @@
         evaluateDailyPrepAlerts(false);
       }
     }
-
     function revertStatus(orderId) {
       const order = orders.find(o => o.id === orderId);
       if (!order) return;
@@ -1070,7 +974,6 @@
         evaluateDailyPrepAlerts(false);
       }
     }
-
     function openCourierModal(orderId) {
       const order = orders.find(o => o.id === orderId);
       if (!order) return;
@@ -1080,9 +983,7 @@
       document.getElementById('courier-phone').value = order.courierPhone || '';
       document.getElementById('courier-modal').classList.remove('hidden');
     }
-
     function closeCourierModal() { document.getElementById('courier-modal').classList.add('hidden'); currentCourierOrderId = null; }
-
     function saveCourier() {
       const order = orders.find(o => o.id === currentCourierOrderId);
       const name = document.getElementById('courier-name').value.trim();
@@ -1095,18 +996,15 @@
       closeCourierModal();
       render();
     }
-
     async function handlePhotoUpload(orderId, event) {
       const file = event.target.files[0];
       if (!file) return;
       runtimePhotoFiles[orderId] = file;
       const order = orders.find(o => o.id === orderId);
       if (!order) return;
-
       const reader = new FileReader();
       reader.onload = (e) => { order.photoUrl = e.target.result; render(); };
       reader.readAsDataURL(file);
-
       try {
         updateSyncBadge('מעלה תמונה...', 'bg-indigo-50 text-indigo-700 border-indigo-200');
         const path = await uploadOrderPhotoToStorage(orderId, file);
@@ -1119,7 +1017,6 @@
         updateSyncBadge('שגיאת העלאה', 'bg-rose-50 text-rose-700 border-rose-200');
       }
     }
-
     function openPaymentModal(orderId) {
       const order = orders.find(o => o.id === orderId);
       if (!order) return;
@@ -1130,9 +1027,7 @@
       document.getElementById('pay-ref').value = '';
       document.getElementById('payment-modal').classList.remove('hidden');
     }
-
     function closePaymentModal() { document.getElementById('payment-modal').classList.add('hidden'); currentPayOrderId = null; }
-
     function savePayment() {
       const order = orders.find(o => o.id === currentPayOrderId);
       const amount = Number(document.getElementById('pay-amount').value);
@@ -1145,10 +1040,8 @@
       closePaymentModal();
       render();
     }
-
     function openIntakeModal() { document.getElementById('intake-modal').classList.remove('hidden'); }
     function closeIntakeModal() { document.getElementById('intake-modal').classList.add('hidden'); }
-
     function parseSmartIntake() {
       const text = document.getElementById('intake-text').value;
       const phones = text.match(/05\d-?\d{7}/g) || [];
@@ -1173,41 +1066,118 @@
       closeIntakeModal();
       switchTab(targetDate === getLocalDateIso(1) ? 'tomorrow' : 'today');
     }
+    function isPendingSiteOrder(order) {
+      const rawStatus = String(order?.status || '').trim();
+      const isFromSite = rawStatus.includes('מהאתר') || rawStatus === 'pending_approval';
+      const isConfirmed = Boolean(order?.receipt_confirmed_at || order?.receiptConfirmedAt);
+      return isFromSite && !isConfirmed;
+    }
+
+    async function approveOrderReceipt(orderId) {
+      const order = orders.find(o => String(o.id) === String(orderId));
+      if (!order) return;
+
+      const confirmedAt = new Date().toISOString();
+      order.status = 'new';
+      order.receipt_confirmed_at = confirmedAt;
+      order.receiptConfirmedAt = confirmedAt;
+
+      saveOrders(false);
+
+      if (sbClient && currentSession) {
+        updateSyncBadge('מאשר קבלה...', 'bg-indigo-50 text-indigo-700 border-indigo-200');
+        let { error } = await sbClient
+          .from('orders')
+          .update({ status: 'new', receipt_confirmed_at: confirmedAt })
+          .eq('id', orderId);
+
+        if (error) {
+          const fallback = await sbClient
+            .from('orders')
+            .update({ status: 'new' })
+            .eq('id', orderId);
+          if (fallback.error) {
+            alert('שגיאה באישור הקבלה: ' + fallback.error.message);
+            await pullFromSupabase(true);
+            return;
+          }
+        }
+        updateSyncBadge('מחובר בזמן אמת', 'bg-emerald-50 text-emerald-700 border-emerald-200');
+      }
+
+      render();
+      evaluateDailyPrepAlerts(true);
+    }
+
+    function timeToMinutes(val) {
+      if (!val) return -1;
+      const m = String(val).match(/(\d{1,2}):(\d{2})/);
+      if (!m) return -1;
+      return Number(m[1]) * 60 + Number(m[2]);
+    }
+
+    function getPrepMinutesDesc(order, prepLeadMinutes = 120) {
+      const explicitPrep = order?.prepTime || order?.prep_time;
+      if (explicitPrep) {
+        return timeToMinutes(explicitPrep);
+      }
+      const targetMin = timeToMinutes(order?.time || order?.target_time);
+      if (targetMin < 0) return -1;
+      return Math.max(0, targetMin - prepLeadMinutes);
+    }
+
+    function sortOrdersByPrepDesc(list) {
+      return [...list].sort((a, b) => {
+        const diff = getPrepMinutesDesc(b) - getPrepMinutesDesc(a);
+        if (diff !== 0) return diff;
+        return Number(b.id || 0) - Number(a.id || 0);
+      });
+    }
+
+    function formatPrepTimeLabel(order) {
+      const mins = getPrepMinutesDesc(order);
+      if (mins < 0) return '';
+      const h = String(Math.floor(mins / 60)).padStart(2, '0');
+      const m = String(mins % 60).padStart(2, '0');
+      return `${h}:${m}`;
+    }
 
     function render() {
       const todayIso = getLocalDateIso(0);
       const tomorrowIso = getLocalDateIso(1);
-      const todayOrders = orders.filter(o => (o.targetDate || todayIso) === todayIso);
-      const tomorrowOrders = orders.filter(o => o.targetDate === tomorrowIso);
-      const unpaidOrders = orders.filter(o => getBalance(o) > 0);
+      const pendingOrders = orders.filter(isPendingSiteOrder);
+      const confirmedOrders = orders.filter(o => !isPendingSiteOrder(o));
+      const todayOrders = sortOrdersByPrepDesc(confirmedOrders.filter(o => (o.targetDate || todayIso) === todayIso));
+      const tomorrowOrders = sortOrdersByPrepDesc(confirmedOrders.filter(o => o.targetDate === tomorrowIso));
+      const unpaidOrders = confirmedOrders.filter(o => getBalance(o) > 0);
       const filterDate = document.getElementById('filter-date-input')?.value || '';
-
-      let list = orders;
-      if (activeTab === 'today') list = todayOrders;
+      let list = confirmedOrders;
+      if (activeTab === 'pending') list = sortOrdersByPrepDesc(pendingOrders);
+      else if (activeTab === 'today') list = todayOrders;
       else if (activeTab === 'tomorrow') list = tomorrowOrders;
       else if (activeTab === 'unpaid') list = unpaidOrders;
       else if (activeTab === 'all' && filterDate) {
-        list = orders.filter(o => (o.targetDate || todayIso) === filterDate);
+        list = sortOrdersByPrepDesc(confirmedOrders.filter(o => (o.targetDate || todayIso) === filterDate));
       }
-
       const missingPhotos = list.filter(o => !o.photoUrl && o.status !== 'new');
       const totalBalance = unpaidOrders.reduce((s, o) => s + Math.max(0, getBalance(o)), 0);
-
       document.getElementById('count-today').innerText = todayOrders.length;
       document.getElementById('count-tomorrow').innerText = tomorrowOrders.length;
       document.getElementById('count-unpaid').innerText = unpaidOrders.length;
-      document.getElementById('count-all').innerText = orders.length;
-
+      document.getElementById('count-all').innerText = confirmedOrders.length;
+      const pendingBadge = document.getElementById('count-pending');
+      if (pendingBadge) {
+        pendingBadge.innerText = pendingOrders.length;
+        pendingBadge.classList.toggle('animate-pulse', pendingOrders.length > 0);
+      }
       document.getElementById('kpi-active').innerText = list.length;
       document.getElementById('kpi-balance').innerText = `₪${totalBalance}`;
       document.getElementById('kpi-photos').innerText = missingPhotos.length;
-
       const container = document.getElementById('orders-container');
       if (list.length === 0) {
         container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">אין הזמנות להצגה בתצוגה זו.</div>`;
         return;
       }
-
       container.innerHTML = list.map(order => {
         const statusObj = STATUS_FLOW.find(s => s.key === order.status) || STATUS_FLOW[0];
         const statusIdx = STATUS_FLOW.findIndex(s => s.key === order.status);
@@ -1217,17 +1187,14 @@
         const customerOpenCount = getCustomerOpenOrdersCount(order.phone);
         const customerTotalBal = getCustomerTotalBalance(order.phone);
         const orderDateIso = order.targetDate || todayIso;
-
         const balanceBadge = bal <= 0
           ? `<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold px-2 py-0.5 rounded-full">שולם מלא (₪${order.total})</span>`
           : order.status === 'delivered'
             ? `<span class="bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold px-2 py-0.5 rounded-full">נמסר! יתרה: ₪${bal}</span>`
             : `<span class="bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold px-2 py-0.5 rounded-full">יתרה: ₪${bal} (מתוך ₪${order.total})</span>`;
-
         const totalDebtBadge = customerOpenCount > 1
           ? `<div class="text-xs text-rose-700 bg-rose-50 border border-rose-200 inline-block px-2 py-0.5 rounded mt-1 font-medium">📌 סה"כ חוב מצטבר למזמין (${customerOpenCount} הזמנות פתוחות): ₪${customerTotalBal}</div>`
           : '';
-
         const photoBlock = order.photoUrl
           ? `<div class="flex flex-col items-center gap-1 shrink-0">
                <div class="w-16 h-16 rounded-lg overflow-hidden border border-slate-200">
@@ -1257,7 +1224,6 @@
                  <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(${order.id}, event)" />
                </label>
              </div>`;
-
         const linkMeta = signedLinkMeta[order.id];
         const hasValidSignedLink = !!(linkMeta && Date.now() < linkMeta.expiresAt);
         const signedLinkBadge = hasValidSignedLink
@@ -1266,7 +1232,6 @@
                <button onclick="copyExistingSignedLink(${order.id})" class="underline font-semibold">העתק</button>
              </div>`
           : '';
-
         const courierInfoBlock = order.courierPhone ? `
           <div class="mt-2 inline-flex flex-wrap items-center gap-2 bg-purple-50 border border-purple-200 rounded-lg px-2.5 py-1 text-xs text-purple-900">
             <span>🛵 <strong>שליח:</strong> ${order.courierName || 'שליח'} (${order.courierPhone})</span>
@@ -1277,21 +1242,26 @@
             <button onclick="openCourierModal(${order.id})" class="text-purple-700 underline">ערוך</button>
           </div>
         ` : '';
-
         const paymentsText = (order.payments && order.payments.length > 0)
           ? order.payments.map(p => `${p.method}: ₪${p.amount} (${p.ref})`).join(' · ')
           : 'טרם נרשמו תשלומים';
-
         const waMessage = customerOpenCount > 1
           ? `שלום ${order.customer}, תודה שהזמנתם מאיתנו! להזמנה #${order.id} (${formatDateHe(orderDateIso)}) נותרה יתרה של ₪${bal}, ובסה"כ יש לכם ${customerOpenCount} הזמנות פתוחות ביתרה מצטברת של ₪${customerTotalBal}.`
           : `שלום ${order.customer}, תודה שהזמנתם מאיתנו! להזמנה #${order.id} (${formatDateHe(orderDateIso)}) נותרה יתרה של ₪${bal}.`;
-
         return `
           <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
             <div class="flex items-start justify-between gap-3">
               <div class="flex gap-3 min-w-0">
                 ${photoBlock}
                 <div class="min-w-0">
+                  ${isPendingSiteOrder(order) ? `
+                    <div class="mb-2 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-xs font-bold text-amber-900">📥 הזמנה חדשה מהאתר — ממתינה לאישור קבלה</span>
+                      <button onclick="approveOrderReceipt(${order.id})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1 rounded-lg">
+                        ✓ אישור קבלה
+                      </button>
+                    </div>
+                  ` : ''}
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs font-bold text-slate-400">#${order.id}</span>
                     <span class="font-bold text-slate-900">${order.customer}</span>
@@ -1303,7 +1273,7 @@
                   <div class="text-xs text-slate-600 mt-1">
                     📦 <strong>נמען:</strong> ${order.recipientFamily || order.customer} · ${order.type} (${order.address || 'ללא כתובת'}) · 📞 ${order.recipientPhone || order.phone || '—'}
                   </div>
-                  <div class="text-xs text-slate-500 mt-0.5">📅 ${formatDateHe(orderDateIso)} · 🕒 ${order.time} · מזמין: ${order.phone || '—'}</div>
+                  <div class="text-xs text-slate-500 mt-0.5">📅 ${formatDateHe(orderDateIso)} · 🕒 יעד: ${order.time || '—'}${formatPrepTimeLabel(order) ? ` · 👨‍🍳 הכנה: ${formatPrepTimeLabel(order)}` : ''} · מזמין: ${order.phone || '—'}</div>
                   ${order.greeting ? `<div class="text-xs text-emerald-800 bg-emerald-50/70 inline-block px-2 py-0.5 rounded mt-1">💌 ברכה: ${order.greeting}</div>` : ''}
                   ${order.notes ? `<div class="text-xs text-amber-700 mt-1">⚠️ ${order.notes}</div>` : ''}
                   ${signedLinkBadge}
@@ -1316,7 +1286,6 @@
                 <button onclick="deleteOrder(${order.id})" class="text-slate-400 hover:text-rose-600 text-xs px-2 py-1 rounded hover:bg-rose-50">🗑️ מחק</button>
               </div>
             </div>
-
             <div class="flex flex-wrap gap-2 mt-3 pt-3 border-t border-slate-100">
               ${prevStatus ? `<button onclick="revertStatus(${order.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-medium px-3 py-1.5 rounded-lg">→ החזר ל: ${prevStatus.label}</button>` : ''}
               ${nextStatus ? `<button onclick="advanceStatus(${order.id})" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-3 py-1.5 rounded-lg">העבר ל: ${nextStatus.label} ←</button>` : `<span class="text-xs text-emerald-600 font-medium py-1.5">✓ הושלם תפעולית</span>`}
@@ -1331,19 +1300,16 @@
         `;
       }).join('');
     }
-
     (async function boot() {
       const cfg = getEffectiveSupabaseConfig();
       document.getElementById('auth-sb-url').value = cfg.url;
       document.getElementById('auth-sb-key').value = cfg.key;
       if (!cfg.url || !cfg.key || cfg.url.includes('YOUR-PROJECT') || cfg.key === 'YOUR-ANON-KEY' || !window.supabase) return;
-
       sbClient = window.supabase.createClient(cfg.url, cfg.key);
       const { data: { session } } = await sbClient.auth.getSession();
       if (session) {
         await handleAuthenticated(session);
       }
-
       sbClient.auth.onAuthStateChange(async (_event, session) => {
         if (session) {
           await handleAuthenticated(session);
