@@ -207,7 +207,188 @@
         <input id="requested_price" name="requested_price" type="number" min="0" placeholder="לדוגמה: 350" />
       </div>
 
-      <!-- מהות ההזמנה, ברכה והערות -->
+     <textarea id="platter_type" name="platter_type" required placeholder="לדוגמה: מגש פירות עגול גדול, עיצוב לבר מצווה, סגנון מועדף..."></textarea>
+      </div>
+
+      <div class="field">
+        <label for="greeting">דף ברכה (אם יש)</label>
+        <textarea id="greeting" name="greeting" placeholder="כתבו כאן את נוסח הברכה שנצרף למגש..."></textarea>
+      </div>
+
+      <div class="field">
+        <label for="notes">הערות / כשרות / אלרגיות</label>
+        <textarea id="notes" name="notes" placeholder="בקשות מיוחדות, רגישויות לפירות מסוימים, הערות לשליח..."></textarea>
+      </div>
+
+      <button id="submitBtn" type="button">שליחת הזמנה</button>
+      <div id="statusMsg" class="msg"></div>
+      <button id="copyFallbackBtn" class="btn-secondary" type="button" style="display:none;">העתק פרטי הזמנה לשליחה בוואטסאפ</button>
+    </form>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://aunhenlliswwaxjcadnv.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF1bmhlbmxsaXN3d2F4amNhZG52Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NDU3OTAsImV4cCI6MjExMzQyMTc5MH0.Y7HeA1FSQq_2JWkWCaMNYr3ZVuj2gsZl20ddwIV8mic';
+
+    const form = document.getElementById('orderForm');
+    const btn = document.getElementById('submitBtn');
+    const msg = document.getElementById('statusMsg');
+    const copyBtn = document.getElementById('copyFallbackBtn');
+
+    const optPickup = document.getElementById('optPickup');
+    const optDelivery = document.getElementById('optDelivery');
+    const deliveryFields = document.getElementById('deliveryFields');
+    const recNameInput = document.getElementById('recipient_name');
+    const recPhoneInput = document.getElementById('recipient_phone');
+    const recAddrInput = document.getElementById('recipient_address');
+
+    let lastSummary = '';
+
+    function showMsg(type, text) {
+      msg.className = 'msg ' + type;
+      msg.textContent = text;
+      msg.style.display = 'block';
+    }
+
+    function updateDeliveryUI() {
+      const selected = form.querySelector('input[name="delivery_type"]:checked')?.value || 'איסוף עצמי';
+      const isDelivery = selected === 'משלוח';
+
+      optPickup.classList.toggle('active', !isDelivery);
+      optDelivery.classList.toggle('active', isDelivery);
+      deliveryFields.classList.toggle('show', isDelivery);
+    }
+
+    form.querySelectorAll('input[name="delivery_type"]').forEach((radio) => {
+      radio.addEventListener('change', updateDeliveryUI);
+    });
+    updateDeliveryUI();
+
+    window.addEventListener('error', (event) => {
+      showMsg('err', 'שגיאת סקריפט בדף: ' + (event.message || 'לא ידועה'));
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      if (!lastSummary) return;
+      try {
+        await navigator.clipboard.writeText(lastSummary);
+        copyBtn.textContent = 'הפרטים הועתקו! אפשר להדביק בוואטסאפ';
+      } catch {
+        prompt('העתק את פרטי ההזמנה:', lastSummary);
+      }
+    });
+
+    async function sendOrder() {
+      btn.disabled = true;
+      copyBtn.style.display = 'none';
+      showMsg('ok', 'שולח הזמנה...');
+
+      const deliveryType = form.querySelector('input[name="delivery_type"]:checked')?.value || 'איסוף עצמי';
+      const isDelivery = deliveryType === 'משלוח';
+
+      const customerName = form.customer_name.value.trim();
+      const phone = form.phone.value.trim();
+      const email = form.email.value.trim() || null;
+      const eventDate = form.event_date.value;
+      const targetTime = form.target_time.value || null;
+      const priceVal = form.requested_price.value.trim();
+      const requestedPrice = priceVal ? Number(priceVal) : null;
+      const platterType = form.platter_type.value.trim();
+      const greeting = form.greeting.value.trim() || null;
+      const notes = form.notes.value.trim() || null;
+
+      const recName = isDelivery ? recNameInput.value.trim() : null;
+      const recPhone = isDelivery ? recPhoneInput.value.trim() : null;
+      const recAddr = isDelivery ? recAddrInput.value.trim() : null;
+
+      if (!customerName || !phone || !eventDate || !platterType) {
+        showMsg('err', 'נא למלא את כל שדות החובה (*): שם מזמין, טלפון, תאריך יעד ומהות ההזמנה.');
+        btn.disabled = false;
+        return;
+      }
+
+      if (isDelivery && (!recName || !recPhone || !recAddr)) {
+        showMsg('err', 'בבחירת משלוח יש למלא שם מקבל, טלפון מקבל וכתובת מלאה.');
+        btn.disabled = false;
+        return;
+      }
+
+      const summaryLines = [
+        'הזמנה חדשה — היופי שבאירוע',
+        `מזמין: ${customerName} (${phone})`,
+        email ? `מייל: ${email}` : null,
+        `סוג קבלה: ${deliveryType}`,
+        isDelivery ? `מקבל: ${recName} (${recPhone}) | כתובת: ${recAddr}` : null,
+        `תאריך יעד: ${eventDate}${targetTime ? ' | שעה: ' + targetTime : ''}`,
+        requestedPrice !== null ? `מחיר מבוקש: ₪${requestedPrice}` : null,
+        `מהות ההזמנה: ${platterType}`,
+        greeting ? `ברכה:\n${greeting}` : null,
+        notes ? `הערות/כשרות/אלרגיות: ${notes}` : null
+      ].filter(Boolean);
+      lastSummary = summaryLines.join('\n');
+
+      const payload = {
+        customer: customerName,
+        fulfillment_type: deliveryType,
+        recipient_family: recName || '',
+        address: recAddr || '',
+        target_date: eventDate,
+        items: platterType,
+        greeting: greeting || '',
+        notes: notes || '',
+
+        customer_name: customerName,
+        phone: phone,
+        email: email,
+        delivery_type: deliveryType,
+        recipient_name: recName,
+        recipient_address: recAddr,
+        recipient_phone: recPhone,
+        event_date: eventDate,
+        target_time: targetTime,
+        requested_price: requestedPrice,
+        platter_type: platterType,
+        status: 'הזמנה חדשה (מהאתר)'
+      };
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/orders`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          showMsg('err', `שגיאה בשמירה (${res.status}): ${errText || 'בדוק הרשאות/עמודות ב-Supabase'}`);
+          copyBtn.style.display = 'block';
+          return;
+        }
+
+        form.reset();
+        updateDeliveryUI();
+        showMsg('ok', 'ההזמנה התקבלה בהצלחה! נחזור אליך בהקדם לאישור.');
+      } catch (err) {
+        showMsg('err', `שגיאת רשת/חסימה: ${err.message || err}`);
+        copyBtn.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    btn.addEventListener('click', sendOrder);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendOrder();
+    });
+  </script>
+</body>
+</html>
       <div class="section-title">פרטי ההזמנה</div>
       <div class="field">
         <label for="platter_type">מהות ההזמנה *</label>
