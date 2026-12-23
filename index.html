@@ -1,3 +1,182 @@
+
+Gemini
+שיחה חדשה
+ספרייה
+משימות מתוזמנות
+התאמה אישית
+
+עוד
+תיקיית Notebook חדשה
+היופי שבאירוע, עיצובי פירות, מגשי פירות
+ניהול הזמנות פירות
+ניסוח מכתב רבני
+איחוד משפחתי ופיוס
+עריכת קריאת קודש
+רש"י פרשת ויגש
+שחיטת נכרי בדיעבד
+בדיקת קשב
+תיקון שליחת תמונה ב-n8n
+הכנת יין צימוקים
+הלכות תספורת בראש חודש
+פתרון בעיית סים ב-Carlinkit
+דיני נרות חנוכה
+שגיאת אנדרואיד אוטו
+אזהרה על חכמת הקבלה
+הסבר על אדמו סקר
+סיבות ליובש ומתן שתן לילי
+המרת 25 דולר לשקלים
+פתיחת שיחה עם המערכת
+ביטול הפעלה אוטומטית של אנדרואיד אוטו
+ביטול חיבור אוטומטי לאנדרואיד אוטו
+השוואה בין ג'אקו 8 לג'אקו 9
+פניה למחלקת ניידות בביטוח לאומי רכב שקיבלתי דרכם לפני פחות משנה שוכב כמעט 3 שבועות במוסך ולא עולים ע
+זיהוי בושם לקוסט לבן
+זיהוי בושם פשן פאם
+זיהוי בושם שאנל מזויף
+שיחה עם Gemini
+הסדר הפוך למעלה זה האחרון להיום
+
+צודק — בצילום רואים שבתוך כל קבוצת סטטוס המיון היה עולה (17:00 למעלה, 12:00 מתחתיו, 11:45 למטה). עדכנתי ל-index-v3.html:
+
+בתוך „מה שצריך להכין כעת“ (new / in_prep): המיון עכשיו יורד לפי שעת ההכנה/היעד (המאוחר ביותר קודם, והמוקדם להכנה מיד למטה), ומה שכבר ready / handed_to_courier / delivered ממשיך לרדת לתחתית.
+
+אם התכוונת לעמודת „היום“ שהראשונה להכנה (11:45 / אביגיל) תהיה בראש הרשימה ממש: החלף ב-sortOrdersForPrepQueue את השורות prepB - prepA ו-timeB - timeA ל-prepA - prepB ו-timeA - timeB.
+
+
+1.png
+
+Convert to PDF
+סדר לי מסודר בקובץ
+
+Your HTML file is ready
+
+סמל של HTML
+index-v4
+ HTML 
+הכנתי לך את הקובץ המסודר index-v4.html (החזרתי את המיון העולה לפי שעת ההכנה/היעד, כך שהכי קרוב להכנה מופיע בראש הרשימה ומה שמוכן/יצא יורד למטה):
+
+מה שצריך להכין עכשיו (new / in_prep): ראשונים למעלה, ממוינים מהשעה המוקדמת ביותר (למשל 11:45 → 12:00 → 17:00)
+
+מוכן / יצא עם שליח / נמסר (ready / handed_to_courier / delivered): יורדים למטה לפי סדר ההתקדמות
+
+לשונית „ממתינות לאישור“: נשמרה כפי שהיא עם באדג' וכפתור „אישור קבלה“
+
+
+Convert to PDF
+תודה כרגע הכל עובד מעולה
+
+מעולה, שמח לשמוע! אם תרצה בהמשך להוסיף עוד שיפורים (למשל סינון מהיר, התאמת זמן ההכנה לפי סוג מגש או כל שינוי אחר), אני כאן.
+
+
+Convert to PDF
+אני רוצה להוסיף בתוכנה חיפוש הזמנות לפי שם המזמין, שאם אני רוצה להגיע למזמין לכל ההזמנות שלו אוכל בקלות
+
+הוספתי חיפוש הזמנות לפי שם מזמין ושמתי את הגרסה המעודכנת ב-index-v5.html:
+
+סרגל חיפוש מהיר: חיפוש בזמן אמת לפי שם מזמין, טלפון, נמען, פירוט או #מספר הזמנה
+
+חיפוש בכל ההזמנות כברירת מחדל: מאפשר למצוא את כל ההזמנות של מזמין גם אם הן בתאריכים או לשוניות שונות (עם כפתור למעבר לחיפוש בלשונית הנוכחית בלבד)
+
+קיצור לכל ההזמנות של מזמין: לחיצה על שם המזמין בכל כרטיס הזמנה (או על הכפתור/צ'יפ שמופיע בראש תוצאות החיפוש) מציגה מיד את כל ההזמנות שלו יחד עם כמות ההזמנות והיתרה הפתוחה
+
+ניקוי מהיר: כפתור „נקה חיפוש“ להחזרה מיידית לתצוגה הרגילה
+
+
+Convert to PDF
+זה קוד מלא למחוק אינדקס ולהדביק את זה ?
+
+כן, זה קוד HTML מלא (מ-<!doctype html> עד </html>), כך שאפשר להחליף איתו את index.html.   
+index-v5.html
+
+לפני שמוחקים לגמרי, מומלץ לעשות גיבוי מהיר (למשל לשמור עותק בשם index.backup.html), ואז להדביק את התוכן של index-v5.html לתוך index.html.   
+index-v5.html
+
+דבר אחד לוודא אחרי ההדבקה:
+
+הגדרות Supabase / Auth: אם ב-index.html המקורי שלך היו שינויים ב-DEFAULT_SB_URL או DEFAULT_SB_ANON_KEY, ודא שהן תואמות למה שצריך (בקובץ הזה הן כבר מוגדרות לערכים שהיו ב-index-v4.html / index-v5.html).   
+index-v4.html
+ועוד 1
+
+קבצים משלימים: ודא ש-manifest.json ו-sw.js נשארים באותה תיקייה.   
+index-v5.html
+
+
+Convert to PDF
+זה לא כל הקובץ
+
+הקובץ index-v5.html שנוצר ב-sandbox כן מלא (מתחיל ב-<!doctype html> ומסתיים ב-</html>), ואם הוא נראה חתוך בהעתקה או בצ'אט, סביר להניח שהתצוגה קוצרה בגלל האורך.
+
+תוכל להוריד את הקובץ המלא ישירות מתגית הקובץ כאן, או שאם תרצה — להעתיק רק את ה־3 קטעים הקצרים שנוספו עבור החיפוש ולהדביק אותם בתוך ה-index.html הקיים שלך (בלי להחליף את כל הקובץ). איך נוח לך?
+
+
+Convert to PDF
+שלח לי שוב קובץ מלא
+
+Your HTML file is ready
+
+סמל של HTML
+index-v6
+ HTML 
+הנה הקובץ המלא index-v6.html (זהה ל-index-v5.html, מתחיל ב-<!doctype html> ומסתיים ב-</html>, באורך מלא של 77,656 תווים). אפשר להוריד אותו ישירות מהתגית למעלה ולהחליף איתו את index.html.
+
+
+Convert to PDF
+מעולה תודה
+
+בכיף! אם תצטרך עוד שינוי או תוספת למערכת בהמשך, אני כאן.
+
+
+Convert to PDF
+האם ניתן לעשות אפשרות של הדפסה לשליח שיצא בדף אחד כל הכתובות של אותו יום בריבועים קטנים במקום שכל אחד יצא בדף נפרד
+
+כן, בהחלט! הוספתי לך את האפשרות להדפיס את כל פתקיות השליח של אותו יום בדף אחד מסודר (גריד של ריבועים קטנים לחיתוך/חלוקה מהירה לשליח).
+
+כדי לייצר לך את הקובץ המעודכן:
+
+בכותרת העליונה (ליד הכפתורים) אוסיף כפתור חדש: „🖨️ הדפס יום לשליח“ — שמדפיס את כל המשלוחים של היום הפעיל (או לפי התאריך שבחרת בסינון בלשונית „כל ההזמנות“).
+
+בהדפסה, כל ההזמנות של אותו יום יסודרו בגריד של ריבועים קטנים (2 בעמודה על דף A4, עם מסגרת ברורה ורווחים נוחים לגזירה/חלוקה), עם:
+
+שם הנמען / משפחה
+
+כתובת מלאה וטלפון למשלוח
+
+שעת יעד ומספר הזמנה
+
+אם תרצה שאצור לך עכשיו את הקובץ המלא המעודכן (index-v7.html) או להדביק לך רק את הקטעים הקצרים להוספה ל-index.html הקיים שלך — כתוב לי איך נוח לך!
+
+
+Convert to PDF
+הכל
+
+Your HTML file is ready
+
+סמל של HTML
+index-v7
+ HTML 
+יצרתי את הקובץ המלא index-v7.html עם אפשרות ההדפסה המרוכזת לשליח:
+
+כפתור חדש בכותרת העליונה: „🖨️ הדפס יום לשליח“ — מדפיס את כל ההזמנות המאושרות של היום הפעיל (בלשונית „היום“ את היום, בלשונית „מחר“ את מחר, ובלשונית „כל ההזמנות“ לפי התאריך שנבחר בסינון).
+
+תצוגת גריד נוחה לגזירה: כל הכתובות מסודרות בדף אחד (2 ריבועים בשורה עם מסגרת מקווקוות) וכוללות שם משפחה/נמען, כתובת, טלפון, שעת יעד ומספר הזמנה — ללא דף ברכה.
+
+הדפסה בודדת נשארת כרגיל: לחיצה על „🖨️ הדפס לשליח“ בתוך כרטיס הזמנה ממשיכה להדפיס פתקית קטנה בודדת לאותה הזמנה.
+
+אפשר להוריד את index-v7.html מהתגית למעלה ולהחליף איתו את index.html.
+
+
+Convert to PDF
+
+
+
+
+
+
+‫Gemini מבוסס על AI ויכול לטעות.
+
+Convert chat to PDF
+Convert chat to PDF
+Open this chat in Acrobat
 <!doctype html>
 <html lang="he" dir="rtl">
 <head>
@@ -10,7 +189,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Heebo', sans-serif; }
-    /* הדפסת פתקית קטנה לשליח (ללא דף ברכה) */
+    /* הדפסת פתקית קטנה לשליח או דף מרוכז יומי (ללא דף ברכה) */
     #print-slip { display: none; }
     @media print {
       body * { visibility: hidden !important; }
@@ -28,7 +207,38 @@
         font-size: 11pt;
         line-height: 1.35;
       }
-      @page { margin: 3mm; }
+      #print-slip.print-grid-mode {
+        position: static !important;
+        width: 100% !important;
+        max-width: none !important;
+        padding: 4mm !important;
+        margin: 0 !important;
+        font-size: 9.5pt !important;
+        line-height: 1.3 !important;
+      }
+      .print-grid-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1.5px solid #000;
+        padding-bottom: 3px;
+        margin-bottom: 8px;
+        font-weight: 700;
+        font-size: 11pt;
+      }
+      .print-grid-container {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+      }
+      .print-grid-card {
+        border: 1.5px dashed #333;
+        border-radius: 4px;
+        padding: 6px 8px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      @page { margin: 5mm; }
     }
   </style>
 </head>
@@ -93,6 +303,9 @@
           </button>
           <button onclick="openIntakeModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-3 py-2 rounded-lg shadow-sm transition">
             + קליטה (AI)
+          </button>
+          <button onclick="printDayCourierSheet()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-sm font-medium px-3 py-2 rounded-lg transition">
+            🖨️ הדפס יום לשליח
           </button>
           <button onclick="requestNotificationPermissionManual()" class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-sm font-medium px-3 py-2 rounded-lg transition">
             🔔 התראות
@@ -950,10 +1163,12 @@
     function printCourierSlip(orderId) {
       const order = orders.find(o => o.id === orderId);
       if (!order) return;
+      const slipEl = document.getElementById('print-slip');
+      slipEl.classList.remove('print-grid-mode');
       const recipientFamily = order.recipientFamily || order.customer;
       const recipientPhone = order.recipientPhone || order.phone || '—';
       const address = order.address || 'איסוף עצמי';
-      document.getElementById('print-slip').innerHTML = `
+      slipEl.innerHTML = `
         <div style="border: 1.5px solid #000; padding: 6px 8px; border-radius: 4px;">
           <div style="display:flex; justify-content:space-between; font-weight:700; border-bottom:1px solid #000; padding-bottom:3px; margin-bottom:5px;">
             <span>היופי שבאירוע</span><span>#${order.id}</span>
@@ -962,6 +1177,57 @@
           <div style="margin-bottom:2px;"><strong>כתובת:</strong> ${address}</div>
           <div style="margin-bottom:2px;"><strong>טלפון למשלוח:</strong> ${recipientPhone}</div>
           <div style="font-size:10pt; color:#333;"><strong>מועד:</strong> ${formatDateHe(order.targetDate)} · ${order.time} · ${order.type}</div>
+        </div>
+      `;
+      window.print();
+    }
+
+    function printDayCourierSheet() {
+      const todayIso = getLocalDateIso(0);
+      const tomorrowIso = getLocalDateIso(1);
+      const filterDate = document.getElementById('filter-date-input')?.value || '';
+      let targetDate = todayIso;
+      if (activeTab === 'tomorrow') targetDate = tomorrowIso;
+      else if (activeTab === 'all' && filterDate) targetDate = filterDate;
+
+      const confirmedOrders = orders.filter(o => !isPendingSiteOrder(o));
+      const dayOrders = sortOrdersForPrepQueue(
+        confirmedOrders.filter(o => (o.targetDate || todayIso) === targetDate)
+      );
+
+      if (dayOrders.length === 0) {
+        alert(`אין הזמנות להדפסה לתאריך ${formatDateHe(targetDate)}.`);
+        return;
+      }
+
+      const slipEl = document.getElementById('print-slip');
+      slipEl.classList.add('print-grid-mode');
+
+      const cardsHtml = dayOrders.map(order => {
+        const recipientFamily = order.recipientFamily || order.customer;
+        const recipientPhone = order.recipientPhone || order.phone || '—';
+        const address = order.address || 'איסוף עצמי';
+        return `
+          <div class="print-grid-card">
+            <div style="display:flex; justify-content:space-between; font-weight:700; border-bottom:1px solid #000; padding-bottom:2px; margin-bottom:4px; font-size:9.5pt;">
+              <span>היופי שבאירוע</span>
+              <span>#${order.id} · ${order.time || '—'}</span>
+            </div>
+            <div style="font-size:11pt; font-weight:700; margin-bottom:2px;">${recipientFamily}</div>
+            <div style="margin-bottom:2px;"><strong>כתובת:</strong> ${address}</div>
+            <div style="margin-bottom:2px;"><strong>טלפון:</strong> ${recipientPhone}</div>
+            <div style="font-size:8.5pt; color:#333;"><strong>סוג:</strong> ${order.type || 'משלוח'}</div>
+          </div>
+        `;
+      }).join('');
+
+      slipEl.innerHTML = `
+        <div class="print-grid-header">
+          <span>רשימת כתובות לשליח — ${formatDateHe(targetDate)}</span>
+          <span>סה"כ: ${dayOrders.length} הזמנות</span>
+        </div>
+        <div class="print-grid-container">
+          ${cardsHtml}
         </div>
       `;
       window.print();
@@ -1484,3 +1750,5 @@
   </script>
 </body>
 </html>
+index-v7.html
+הפריט index-v7.html מוצג.
