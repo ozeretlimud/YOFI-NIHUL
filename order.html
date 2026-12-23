@@ -80,6 +80,12 @@
     }
     button:hover { background: var(--accent-dark); }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary {
+      background: #0f172a;
+      margin-top: 10px;
+      font-size: 0.95rem;
+      padding: 11px;
+    }
     .msg {
       margin-top: 14px;
       padding: 12px;
@@ -87,6 +93,7 @@
       display: none;
       font-size: 0.95rem;
       white-space: pre-line;
+      word-break: break-word;
     }
     .msg.ok { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
     .msg.err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
@@ -157,6 +164,7 @@
 
       <button id="submitBtn" type="submit">שליחת הזמנה</button>
       <div id="statusMsg" class="msg"></div>
+      <button id="copyFallbackBtn" class="btn-secondary" type="button" style="display:none;">העתק פרטי הזמנה לשליחה בוואטסאפ</button>
     </form>
   </div>
 
@@ -167,6 +175,8 @@
     const form = document.getElementById('orderForm');
     const btn = document.getElementById('submitBtn');
     const msg = document.getElementById('statusMsg');
+    const copyBtn = document.getElementById('copyFallbackBtn');
+    let lastSummary = '';
 
     function showMsg(type, text) {
       msg.className = 'msg ' + type;
@@ -174,12 +184,31 @@
       msg.style.display = 'block';
     }
 
+    window.addEventListener('error', (event) => {
+      showMsg('err', 'שגיאת סקריפט בדף: ' + (event.message || 'לא ידועה'));
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      if (!lastSummary) return;
+      try {
+        await navigator.clipboard.writeText(lastSummary);
+        copyBtn.textContent = 'הפרטים הועתקו! אפשר להדביק בוואטסאפ';
+      } catch {
+        prompt('העתק את פרטי ההזמנה:', lastSummary);
+      }
+    });
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       btn.disabled = true;
+      copyBtn.style.display = 'none';
       showMsg('ok', 'שולח הזמנה...');
 
+      const customerName = form.customer_name.value.trim();
+      const phone = form.phone.value.trim();
+      const eventDate = form.event_date.value;
       const priceVal = form.price.value.trim();
+      const platterType = form.platter_type.value.trim() || 'מגש פירות מעוצב';
       const orderNotes = form.order_notes.value.trim();
       const recName = form.recipient_name.value.trim();
       const recPhone = form.recipient_phone.value.trim();
@@ -194,11 +223,19 @@
       if (orderNotes) detailsLines.push(`הערות להזמנה: ${orderNotes}`);
       if (greeting) detailsLines.push(`ברכה מצורפת:\n${greeting}`);
 
+      lastSummary = [
+        'הזמנה חדשה — היופי שבאירוע',
+        `מזמין: ${customerName} (${phone})`,
+        `תאריך: ${eventDate}`,
+        `סוג/פירוט: ${platterType}`,
+        ...detailsLines
+      ].join('\n');
+
       const payload = {
-        customer_name: form.customer_name.value.trim(),
-        phone: form.phone.value.trim(),
-        event_date: form.event_date.value,
-        platter_type: form.platter_type.value.trim() || 'מגש פירות מעוצב',
+        customer_name: customerName,
+        phone: phone,
+        event_date: eventDate,
+        platter_type: platterType,
         notes: detailsLines.join('\n') || null,
         status: 'הזמנה חדשה (מהאתר)'
       };
@@ -218,6 +255,7 @@
         if (!res.ok) {
           const errText = await res.text();
           showMsg('err', `שגיאה בשמירה (${res.status}): ${errText || 'בדוק הרשאות/עמודות ב-Supabase'}`);
+          copyBtn.style.display = 'block';
           btn.disabled = false;
           return;
         }
@@ -226,6 +264,7 @@
         showMsg('ok', 'ההזמנה התקבלה בהצלחה! נחזור אליך בהקדם לאישור.');
       } catch (err) {
         showMsg('err', `שגיאת רשת/חסימה: ${err.message || err}`);
+        copyBtn.style.display = 'block';
       } finally {
         btn.disabled = false;
       }
