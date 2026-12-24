@@ -1696,7 +1696,7 @@
       'תות', 'ענבים', 'מנגו', 'אננס', 'אבטיח', 'מלון', 'בננה', 'בננות', 'תפוח', 'תפוחים',
       'אגס', 'אגסים', 'קיווי', 'אפרסמון', 'רימון', 'רימונים', 'תפוז', 'תפוזים', 'קלמנטינה',
       'מנדרינה', 'פומלה', 'אשכולית', 'לימון', 'אפרסק', 'נקטרינה', 'שזיף', 'שזיפים', 'דובדבן',
-      'דובדבנים', 'אוכמניות', 'פטל', 'פסיפלורה', 'גויאבה', 'ליצ'י', 'ליצי', 'פיטאיה', 'קוקוס',
+      'דובדבנים', 'אוכמניות', 'פטל', 'פסיפלורה', 'גויאבה', 'ליצ\'י', 'ליצי', 'פיטאיה', 'קוקוס',
       'תמר', 'תמרים', 'תאנה', 'תאנים', 'פירות', 'פרי'
     ];
 
@@ -1831,9 +1831,7 @@
 
     function previewFruitLinesFromReceipt() {
       const rawText = document.getElementById('exp-receipt-text')?.value || '';
-      const lines = rawText.split(/
-?
-/).map(l => l.trim()).filter(Boolean);
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       previewReceiptLines = lines.map(line => {
         const res = classifyReceiptLine(line);
         return {
