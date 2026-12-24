@@ -132,6 +132,12 @@
           <button onclick="printDayCourierSheet()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-sm font-medium px-3 py-2 rounded-lg transition">
             🖨️ הדפס יום לשליח
           </button>
+          <button onclick="openPaymentsSummaryModal()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-sm font-medium px-3 py-2 rounded-lg transition">
+            💰 פירוט תשלומים
+          </button>
+          <button onclick="openExpensesModal()" class="bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 text-sm font-medium px-3 py-2 rounded-lg transition">
+            📉 הוצאות / קבלות
+          </button>
           <button onclick="requestNotificationPermissionManual()" class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-sm font-medium px-3 py-2 rounded-lg transition">
             🔔 התראות
           </button>
@@ -374,6 +380,139 @@
       </div>
     </div>
   </div>
+  <!-- Modal: Payments Breakdown ("מה ששולם") -->
+  <div id="payments-summary-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-5 shadow-xl my-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">💰 פירוט מלא — מה ששולם</h2>
+          <p class="text-xs text-slate-500">סיכום כל התשלומים שנרשמו לפי אמצעי תשלום, הזמנה, אסמכתא ותאריך</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportPaymentsCSV()" class="text-xs bg-white hover:bg-slate-50 border border-slate-300 px-3 py-1.5 rounded-lg">CSV תשלומים</button>
+          <button onclick="closePaymentsSummaryModal()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg">סגור</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 mb-3 text-xs">
+        <input id="pay-filter-search" type="search" oninput="renderPaymentsSummary()" placeholder="סינון לפי מזמין, #הזמנה או אסמכתא..." class="border border-slate-300 rounded-lg px-3 py-1.5 flex-1 min-w-[200px]" />
+        <select id="pay-filter-method" onchange="renderPaymentsSummary()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+          <option value="">כל אמצעי התשלום</option>
+          <option value="ביט">ביט</option>
+          <option value="פייבוקס">פייבוקס</option>
+          <option value="העברה בנקאית">העברה בנקאית</option>
+          <option value="מזומן">מזומן</option>
+          <option value="אשראי / מסוף">אשראי / מסוף</option>
+        </select>
+        <input id="pay-filter-from" type="date" onchange="renderPaymentsSummary()" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white" />
+        <input id="pay-filter-to" type="date" onchange="renderPaymentsSummary()" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white" />
+      </div>
+      <div id="pay-summary-totals" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 text-xs"></div>
+      <div class="max-h-[55vh] overflow-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-right text-xs">
+          <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
+            <tr>
+              <th class="p-2.5">תאריך</th>
+              <th class="p-2.5">הזמנה</th>
+              <th class="p-2.5">מזמין</th>
+              <th class="p-2.5">סכום</th>
+              <th class="p-2.5">אמצעי</th>
+              <th class="p-2.5">אסמכתא</th>
+            </tr>
+          </thead>
+          <tbody id="pay-summary-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Expenses & Receipt Fruit Extractor -->
+  <div id="expenses-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-5 shadow-xl my-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">📉 הוצאות וקליטת קבלות (פירות בלבד)</h2>
+          <p class="text-xs text-slate-500">העלו תמונת קבלה או הדביקו טקסט שורות — המערכת תפריד שורות פירות ותתעלם משאר הפריטים</p>
+        </div>
+        <button onclick="closeExpensesModal()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg">סגור</button>
+      </div>
+
+      <div class="bg-orange-50/60 border border-orange-200 rounded-xl p-3.5 mb-4 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-bold text-orange-950">1. העלאת תמונת קבלה (OCR מקומי) או הדבקת טקסט שורות</div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <input id="exp-date" type="date" class="border border-slate-300 rounded-lg px-2 py-1 bg-white" />
+            <input id="exp-supplier" type="text" placeholder="שם ספק / חנות (אופציונלי)" class="border border-slate-300 rounded-lg px-2.5 py-1 bg-white" />
+            <label class="bg-white hover:bg-orange-100 text-orange-900 border border-orange-300 px-3 py-1 rounded-lg cursor-pointer font-medium">
+              📷 העלה קבלה
+              <input type="file" accept="image/*" class="hidden" onchange="handleReceiptImageOcr(event)" />
+            </label>
+          </div>
+        </div>
+        <div id="exp-ocr-status" class="text-[11px] text-orange-800 hidden"></div>
+        <textarea id="exp-receipt-text" rows="5" placeholder="דוגמה:
+תות שדה 35.90
+ענבים ירוקים 24.50
+נייר טואלט 29.90
+אננס 19.90
+שוקולד פרה 12.00
+מנגו 18.00" class="w-full border border-slate-300 rounded-lg p-2.5 bg-white font-mono text-xs"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="previewFruitLinesFromReceipt()" class="bg-orange-600 hover:bg-orange-700 text-white px-3.5 py-1.5 rounded-lg font-medium">
+            🍓 זהה פירות והפרד מהקבלה
+          </button>
+          <button type="button" onclick="addManualExpenseRow()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg font-medium">
+            + הוסף הוצאת פירות ידנית
+          </button>
+        </div>
+
+        <!-- Preview table of extracted lines (user can toggle include/exclude before saving) -->
+        <div id="exp-preview-box" class="hidden bg-white border border-orange-200 rounded-xl p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="font-bold text-slate-800">תצוגה מקדימה — סמן ב-V רק מה שנכנס להוצאות:</div>
+            <div id="exp-preview-sum" class="font-bold text-emerald-700">₪0</div>
+          </div>
+          <div class="max-h-44 overflow-auto">
+            <table class="w-full text-right text-xs">
+              <thead class="text-slate-500 border-b">
+                <tr>
+                  <th class="py-1 w-10">כלול</th>
+                  <th class="py-1">פריט בקבלה</th>
+                  <th class="py-1">סיווג</th>
+                  <th class="py-1 w-24">מחיר (₪)</th>
+                </tr>
+              </thead>
+              <tbody id="exp-preview-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div class="mt-2.5 flex justify-end gap-2">
+            <button type="button" onclick="saveExtractedFruitExpenses()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-lg font-medium">
+              שמור פירות להוצאות
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between mb-2 text-xs">
+        <div class="font-bold text-slate-800">2. היסטוריית הוצאות פירות שנרשמו</div>
+        <div id="exp-total-badge" class="font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full">סה"כ הוצאות: ₪0</div>
+      </div>
+      <div class="max-h-[38vh] overflow-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-right text-xs">
+          <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
+            <tr>
+              <th class="p-2.5">תאריך</th>
+              <th class="p-2.5">ספק</th>
+              <th class="p-2.5">פריטים</th>
+              <th class="p-2.5">סכום</th>
+              <th class="p-2.5 w-16">מחיקה</th>
+            </tr>
+          </thead>
+          <tbody id="exp-history-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Smart AI Intake -->
   <div id="intake-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
@@ -1549,6 +1688,303 @@
         `;
       }).join('');
     }
+    const EXPENSES_STORAGE_KEY = 'yofi_shebaerua_expenses_v1';
+    let expenses = [];
+    let previewReceiptLines = [];
+
+    const FRUIT_KEYWORDS = [
+      'תות', 'ענבים', 'מנגו', 'אננס', 'אבטיח', 'מלון', 'בננה', 'בננות', 'תפוח', 'תפוחים',
+      'אגס', 'אגסים', 'קיווי', 'אפרסמון', 'רימון', 'רימונים', 'תפוז', 'תפוזים', 'קלמנטינה',
+      'מנדרינה', 'פומלה', 'אשכולית', 'לימון', 'אפרסק', 'נקטרינה', 'שזיף', 'שזיפים', 'דובדבן',
+      'דובדבנים', 'אוכמניות', 'פטל', 'פסיפלורה', 'גויאבה', 'ליצ'י', 'ליצי', 'פיטאיה', 'קוקוס',
+      'תמר', 'תמרים', 'תאנה', 'תאנים', 'פירות', 'פרי'
+    ];
+
+    const NON_FRUIT_KEYWORDS = [
+      'נייר', 'מגבונים', 'סבון', 'שמפו', 'אקונומיקה', 'חלב', 'לחם', 'חלה', 'ביצים', 'גבינה',
+      'יוגורט', 'שוקולד', 'חטיף', 'במבה', 'ביסלי', 'קולה', 'מים', 'שתייה', 'קפה', 'תה', 'סוכר',
+      'קמח', 'שמן', 'מלח', 'אורז', 'פסטה', 'עוף', 'בשר', 'דג', 'קופסה', 'מגש', 'סרט', 'שקית'
+    ];
+
+    function loadExpenses() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(EXPENSES_STORAGE_KEY) || '[]');
+        if (Array.isArray(raw)) expenses = raw;
+      } catch {}
+    }
+
+    function saveExpenses() {
+      try {
+        localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(expenses));
+      } catch {}
+    }
+
+    function openPaymentsSummaryModal() {
+      document.getElementById('payments-summary-modal').classList.remove('hidden');
+      renderPaymentsSummary();
+    }
+
+    function closePaymentsSummaryModal() {
+      document.getElementById('payments-summary-modal').classList.add('hidden');
+    }
+
+    function renderPaymentsSummary() {
+      const q = (document.getElementById('pay-filter-search')?.value || '').trim().toLowerCase();
+      const methodFilter = document.getElementById('pay-filter-method')?.value || '';
+      const fromDate = document.getElementById('pay-filter-from')?.value || '';
+      const toDate = document.getElementById('pay-filter-to')?.value || '';
+
+      const rows = [];
+      orders.forEach(o => {
+        (o.payments || []).forEach((p, idx) => {
+          const paidIso = (p.paidAt || '').slice(0, 10);
+          rows.push({
+            id: p.id || `${o.id}-${idx}`,
+            orderId: o.id,
+            customer: o.customer || '',
+            amount: Number(p.amount || 0),
+            method: p.method || 'לא צוין',
+            ref: p.ref || '—',
+            paidAt: p.paidAt || '',
+            paidIso
+          });
+        });
+      });
+
+      const filtered = rows
+        .filter(r => {
+          if (methodFilter && r.method !== methodFilter) return false;
+          if (fromDate && r.paidIso && r.paidIso < fromDate) return false;
+          if (toDate && r.paidIso && r.paidIso > toDate) return false;
+          if (q) {
+            const hay = `${r.customer} #${r.orderId} ${r.ref} ${r.method}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => String(b.paidAt).localeCompare(String(a.paidAt)));
+
+      const totalPaid = filtered.reduce((s, r) => s + r.amount, 0);
+      const byMethod = {};
+      filtered.forEach(r => {
+        byMethod[r.method] = (byMethod[r.method] || 0) + r.amount;
+      });
+
+      const totalsEl = document.getElementById('pay-summary-totals');
+      if (totalsEl) {
+        const methodCards = Object.entries(byMethod).slice(0, 3).map(([m, sum]) => `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <div class="text-slate-500">${m}</div>
+            <div class="text-base font-bold text-slate-800">₪${sum.toLocaleString()}</div>
+          </div>
+        `).join('');
+        totalsEl.innerHTML = `
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+            <div class="text-emerald-700">סה"כ שולם (מסונן)</div>
+            <div class="text-base font-bold text-emerald-900">₪${totalPaid.toLocaleString()}</div>
+          </div>
+          ${methodCards}
+        `;
+      }
+
+      const tbody = document.getElementById('pay-summary-tbody');
+      if (!tbody) return;
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-500">לא נמצאו תשלומים תואמים.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filtered.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 whitespace-nowrap">${r.paidIso ? formatDateHe(r.paidIso) : '—'}</td>
+          <td class="p-2.5 font-bold text-slate-700">#${r.orderId}</td>
+          <td class="p-2.5">${r.customer}</td>
+          <td class="p-2.5 font-bold text-emerald-700">₪${r.amount.toLocaleString()}</td>
+          <td class="p-2.5">${r.method}</td>
+          <td class="p-2.5 text-slate-500">${r.ref}</td>
+        </tr>
+      `).join('');
+    }
+
+    function openExpensesModal() {
+      loadExpenses();
+      const dateEl = document.getElementById('exp-date');
+      if (dateEl && !dateEl.value) dateEl.value = getLocalDateIso(0);
+      document.getElementById('expenses-modal').classList.remove('hidden');
+      renderExpensesHistory();
+    }
+
+    function closeExpensesModal() {
+      document.getElementById('expenses-modal').classList.add('hidden');
+    }
+
+    function classifyReceiptLine(lineText) {
+      const clean = String(lineText || '').trim();
+      if (!clean) return { isFruit: false, price: 0, label: clean };
+      const priceMatches = clean.match(/(\d{1,4}(?:[.,]\d{1,2})?)(?:\s*(?:₪|ש"ח|שח))?(?:\s*$)/);
+      const price = priceMatches ? Number(priceMatches[1].replace(',', '.')) : 0;
+      const lower = clean.toLowerCase();
+      const hasNonFruit = NON_FRUIT_KEYWORDS.some(k => lower.includes(k));
+      const hasFruit = FRUIT_KEYWORDS.some(k => lower.includes(k));
+      const isFruit = hasFruit && !hasNonFruit && price > 0;
+      return { isFruit, price, label: clean };
+    }
+
+    function previewFruitLinesFromReceipt() {
+      const rawText = document.getElementById('exp-receipt-text')?.value || '';
+      const lines = rawText.split(/
+?
+/).map(l => l.trim()).filter(Boolean);
+      previewReceiptLines = lines.map(line => {
+        const res = classifyReceiptLine(line);
+        return {
+          title: res.label,
+          price: res.price,
+          isFruit: res.isFruit,
+          included: res.isFruit
+        };
+      });
+      renderReceiptPreview();
+    }
+
+    function addManualExpenseRow() {
+      previewReceiptLines.push({
+        title: 'פירות (הזנה ידנית)',
+        price: 0,
+        isFruit: true,
+        included: true
+      });
+      renderReceiptPreview();
+    }
+
+    function renderReceiptPreview() {
+      const box = document.getElementById('exp-preview-box');
+      const tbody = document.getElementById('exp-preview-tbody');
+      if (!box || !tbody) return;
+      if (previewReceiptLines.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      tbody.innerHTML = previewReceiptLines.map((item, i) => `
+        <tr class="${item.included ? 'bg-emerald-50/40' : 'opacity-60'}">
+          <td class="py-1.5">
+            <input type="checkbox" ${item.included ? 'checked' : ''} onchange="togglePreviewLine(${i}, this.checked)" />
+          </td>
+          <td class="py-1.5">
+            <input type="text" value="${String(item.title).replace(/"/g, '&quot;')}" onchange="updatePreviewLine(${i}, 'title', this.value)" class="w-full border border-slate-200 rounded px-1.5 py-0.5 text-xs" />
+          </td>
+          <td class="py-1.5 whitespace-nowrap">
+            ${item.isFruit
+              ? '<span class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full text-[10px] font-bold">🍓 פרי</span>'
+              : '<span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full text-[10px]">לא פרי</span>'}
+          </td>
+          <td class="py-1.5">
+            <input type="number" step="0.01" value="${item.price}" onchange="updatePreviewLine(${i}, 'price', Number(this.value) || 0)" class="w-20 border border-slate-200 rounded px-1.5 py-0.5 text-xs" />
+          </td>
+        </tr>
+      `).join('');
+      updatePreviewSum();
+    }
+
+    function togglePreviewLine(index, checked) {
+      if (!previewReceiptLines[index]) return;
+      previewReceiptLines[index].included = checked;
+      renderReceiptPreview();
+    }
+
+    function updatePreviewLine(index, field, val) {
+      if (!previewReceiptLines[index]) return;
+      previewReceiptLines[index][field] = val;
+      updatePreviewSum();
+    }
+
+    function updatePreviewSum() {
+      const sum = previewReceiptLines
+        .filter(x => x.included)
+        .reduce((s, x) => s + Number(x.price || 0), 0);
+      const el = document.getElementById('exp-preview-sum');
+      if (el) el.innerText = `סכום להוצאות: ₪${sum.toFixed(2)}`;
+    }
+
+    function saveExtractedFruitExpenses() {
+      const selected = previewReceiptLines.filter(x => x.included && Number(x.price || 0) > 0);
+      if (selected.length === 0) {
+        alert('לא נבחרו שורות פירות עם מחיר לשמירה.');
+        return;
+      }
+      const dateVal = document.getElementById('exp-date')?.value || getLocalDateIso(0);
+      const supplier = (document.getElementById('exp-supplier')?.value || 'קבלה').trim();
+      const totalAmount = selected.reduce((s, x) => s + Number(x.price || 0), 0);
+      expenses.unshift({
+        id: `exp-${Date.now()}`,
+        date: dateVal,
+        supplier,
+        items: selected.map(x => `${x.title} (₪${Number(x.price).toFixed(2)})`).join(', '),
+        amount: Number(totalAmount.toFixed(2))
+      });
+      saveExpenses();
+      previewReceiptLines = [];
+      renderReceiptPreview();
+      renderExpensesHistory();
+      alert(`נשמרו להוצאות ₪${totalAmount.toFixed(2)} עבור פירות בלבד.`);
+    }
+
+    function deleteExpense(expId) {
+      expenses = expenses.filter(e => e.id !== expId);
+      saveExpenses();
+      renderExpensesHistory();
+    }
+
+    function renderExpensesHistory() {
+      const tbody = document.getElementById('exp-history-tbody');
+      const totalBadge = document.getElementById('exp-total-badge');
+      const total = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      if (totalBadge) totalBadge.innerText = `סה"כ הוצאות פירות: ₪${total.toFixed(2)}`;
+      if (!tbody) return;
+      if (expenses.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-5 text-center text-slate-500">טרם נרשמו הוצאות פירות.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = expenses.map(e => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 whitespace-nowrap">${formatDateHe(e.date)}</td>
+          <td class="p-2.5">${e.supplier || '—'}</td>
+          <td class="p-2.5">${e.items}</td>
+          <td class="p-2.5 font-bold text-rose-700 whitespace-nowrap">₪${Number(e.amount || 0).toFixed(2)}</td>
+          <td class="p-2.5"><button onclick="deleteExpense('${e.id}')" class="text-rose-600 hover:underline">מחק</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function handleReceiptImageOcr(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const statusEl = document.getElementById('exp-ocr-status');
+      if (statusEl) {
+        statusEl.classList.remove('hidden');
+        statusEl.innerText = 'מפענח טקסט מהקבלה...';
+      }
+      try {
+        if (!window.Tesseract) {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+          });
+        }
+        const { data } = await window.Tesseract.recognize(file, 'heb+eng');
+        const text = (data?.text || '').trim();
+        const ta = document.getElementById('exp-receipt-text');
+        if (ta) ta.value = text;
+        if (statusEl) statusEl.innerText = 'הקבלה פוענחה — לחץ "זהה פירות והפרד מהקבלה" לבדיקה.';
+        previewFruitLinesFromReceipt();
+      } catch (err) {
+        if (statusEl) statusEl.innerText = 'לא הצלחנו לקרוא אוטומטית את התמונה — אפשר להדביק את שורות הקבלה ידנית.';
+      }
+    }
+
     (async function boot() {
       const cfg = getEffectiveSupabaseConfig();
       document.getElementById('auth-sb-url').value = cfg.url;
