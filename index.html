@@ -971,13 +971,16 @@
         }));
         if (!expRes.error && Array.isArray(expRes.data)) {
           expenses = expRes.data.map(e => ({
-            id: e.id,
+            id: String(e.id),
             date: e.expense_date || getLocalDateIso(0),
             supplier: e.supplier || '',
             items: e.items || '',
             amount: Number(e.amount || 0)
           }));
           saveExpenses(false);
+        } else if (expRes.error) {
+          console.warn('Expenses pull error:', expRes.error.message);
+          updateSyncBadge('חסרה טבלת expenses ב-Supabase', 'bg-amber-50 text-amber-800 border-amber-200');
         }
         orders = mapped;
         saveOrders(false);
@@ -1801,22 +1804,28 @@
     }
 
     async function syncExpenseToSupabase(expenseRecord = null) {
-      if (!sbClient || !currentSession) return;
+      if (!sbClient || !currentSession) return false;
       try {
         const rows = (expenseRecord ? [expenseRecord] : expenses).map(e => ({
-          id: e.id,
+          id: String(e.id),
           expense_date: e.date || getLocalDateIso(0),
           supplier: e.supplier || '',
           items: e.items || '',
           amount: Number(e.amount || 0)
         }));
-        if (rows.length === 0) return;
+        if (rows.length === 0) return true;
         const { error } = await sbClient.from('expenses').upsert(rows, { onConflict: 'id' });
         if (error) {
           console.warn('Expenses sync warning (check Supabase table expenses):', error.message);
+          updateSyncBadge('שגיאת סנכרון הוצאות', 'bg-rose-50 text-rose-700 border-rose-200');
+          return error.message;
         }
+        updateSyncBadge('מחובר בזמן אמת', 'bg-emerald-50 text-emerald-700 border-emerald-200');
+        return true;
       } catch (err) {
         console.warn('Expenses sync error:', err);
+        updateSyncBadge('שגיאת סנכרון הוצאות', 'bg-rose-50 text-rose-700 border-rose-200');
+        return err?.message || 'שגיאת רשת';
       }
     }
 
@@ -2005,7 +2014,7 @@
       if (el) el.innerText = `סכום להוצאות: ₪${sum.toFixed(2)}`;
     }
 
-    function saveExtractedFruitExpenses() {
+    async function saveExtractedFruitExpenses() {
       const selected = previewReceiptLines.filter(x => x.included && Number(x.price || 0) > 0);
       if (selected.length === 0) {
         alert('לא נבחרו שורות פירות עם מחיר לשמירה.');
@@ -2022,11 +2031,18 @@
         amount: Number(totalAmount.toFixed(2))
       };
       expenses.unshift(newExp);
-      saveExpenses(true, newExp);
+      saveExpenses(false);
+      const syncRes = await syncExpenseToSupabase(newExp);
       previewReceiptLines = [];
       renderReceiptPreview();
       renderExpensesHistory();
-      alert(`נשמרו להוצאות ₪${totalAmount.toFixed(2)} עבור פירות בלבד.`);
+      if (syncRes === true) {
+        alert(`נשמרו וסונכרנו לענן ₪${totalAmount.toFixed(2)} עבור פירות בלבד.`);
+      } else if (typeof syncRes === 'string') {
+        alert(`נשמר מקומית (₪${totalAmount.toFixed(2)}), אך הסנכרון ל-Supabase נכשל:\n${syncRes}\nודא שטבלת expenses קיימת ב-Supabase עם הרשאות RLS מתאימות.`);
+      } else {
+        alert(`נשמרו להוצאות ₪${totalAmount.toFixed(2)} עבור פירות בלבד.`);
+      }
     }
 
     async function deleteExpense(expId) {
