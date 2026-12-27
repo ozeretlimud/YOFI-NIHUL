@@ -507,7 +507,7 @@
               <th class="p-2.5">ספק</th>
               <th class="p-2.5">פריטים</th>
               <th class="p-2.5">סכום</th>
-              <th class="p-2.5 w-16">מחיקה</th>
+              <th class="p-2.5 w-24">פעולות</th>
             </tr>
           </thead>
           <tbody id="exp-history-tbody" class="divide-y divide-slate-100"></tbody>
@@ -516,6 +516,38 @@
     </div>
   </div>
 
+
+  <!-- Modal: Edit Existing Expense -->
+  <div id="edit-expense-modal" class="hidden fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <h2 class="text-lg font-bold mb-1">עריכת הוצאה</h2>
+      <p class="text-xs text-slate-500 mb-3">עדכן את פרטי ההוצאה — השינוי יישמר ויסתנכרן ל-Supabase</p>
+      <div class="space-y-3 text-sm">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">תאריך</label>
+            <input id="edit-exp-date" type="date" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">סכום (₪)</label>
+            <input id="edit-exp-amount" type="number" step="0.01" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">ספק / חנות</label>
+          <input id="edit-exp-supplier" type="text" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">פירוט פריטים</label>
+          <textarea id="edit-exp-items" rows="3" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5"></textarea>
+        </div>
+      </div>
+      <div class="flex gap-2 mt-4 pt-3 border-t border-slate-100">
+        <button onclick="saveEditedExpense()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-sm font-medium">שמור שינויים</button>
+        <button onclick="closeEditExpenseModal()" class="flex-1 bg-slate-100 text-slate-700 py-2 rounded-lg text-sm font-medium">ביטול</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal: Monthly Profit vs Fruit Expenses -->
   <div id="profit-summary-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
@@ -1939,10 +1971,42 @@
       return { isFruit, price, label: clean };
     }
 
+    function extractLinePrice(text) {
+      const clean = String(text || '').trim();
+      const m = clean.match(/(\d{1,4}(?:[.,]\d{1,2})?)(?:\s*(?:₪|ש"ח|שח))?(?:\s*$)/);
+      return m ? Number(m[1].replace(',', '.')) : 0;
+    }
+
+    function isPriceOnlyLine(text) {
+      const clean = String(text || '').trim();
+      return /^\s*(?:[₪]|ש"ח|שח)?\s*\d{1,4}(?:[.,]\d{1,2})?\s*(?:₪|ש"ח|שח)?\s*$/.test(clean)
+        || /^(?:סה"כ|סהכ|לתשלום)?\s*\d+[.,]\d{2}\s*(?:₪)?$/.test(clean)
+        || /(?:\d+[.,]\d{2}\s*(?:₪|ש"ח|שח)?\s*)$/.test(clean) && !/[א-תa-zA-Z]{2,}/.test(clean);
+    }
+
     function previewFruitLinesFromReceipt() {
       const rawText = document.getElementById('exp-receipt-text')?.value || '';
-      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      previewReceiptLines = lines.map(line => {
+      const rawLines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const mergedLines = [];
+
+      for (let i = 0; i < rawLines.length; i++) {
+        const curr = rawLines[i];
+        const currPrice = extractLinePrice(curr);
+        const next = rawLines[i + 1];
+
+        // If current line has text (no price at end) and next line looks like a price / weight+price line
+        if (currPrice === 0 && next && (isPriceOnlyLine(next) || (extractLinePrice(next) > 0 && !FRUIT_KEYWORDS.some(k => next.includes(k)) && !NON_FRUIT_KEYWORDS.some(k => next.includes(k))))) {
+          const nextPrice = extractLinePrice(next);
+          if (nextPrice > 0) {
+            mergedLines.push(`${curr} ${nextPrice.toFixed(2)}`);
+            i++; // consume next line
+            continue;
+          }
+        }
+        mergedLines.push(curr);
+      }
+
+      previewReceiptLines = mergedLines.map(line => {
         const res = classifyReceiptLine(line);
         return {
           title: res.label,
@@ -2045,6 +2109,55 @@
       }
     }
 
+    let editingExpenseId = null;
+
+    function openEditExpenseModal(expId) {
+      const exp = expenses.find(e => String(e.id) === String(expId));
+      if (!exp) return;
+      editingExpenseId = exp.id;
+      document.getElementById('edit-exp-date').value = exp.date || getLocalDateIso(0);
+      document.getElementById('edit-exp-amount').value = Number(exp.amount || 0);
+      document.getElementById('edit-exp-supplier').value = exp.supplier || '';
+      document.getElementById('edit-exp-items').value = exp.items || '';
+      document.getElementById('edit-expense-modal').classList.remove('hidden');
+    }
+
+    function closeEditExpenseModal() {
+      document.getElementById('edit-expense-modal').classList.add('hidden');
+      editingExpenseId = null;
+    }
+
+    async function saveEditedExpense() {
+      if (!editingExpenseId) return;
+      const idx = expenses.findIndex(e => String(e.id) === String(editingExpenseId));
+      if (idx === -1) return;
+      const dateVal = document.getElementById('edit-exp-date').value || getLocalDateIso(0);
+      const amountVal = Number(document.getElementById('edit-exp-amount').value);
+      const supplierVal = document.getElementById('edit-exp-supplier').value.trim();
+      const itemsVal = document.getElementById('edit-exp-items').value.trim();
+      if (!amountVal || amountVal <= 0) {
+        alert('נא להזין סכום תקין.');
+        return;
+      }
+      expenses[idx] = {
+        ...expenses[idx],
+        date: dateVal,
+        amount: Number(amountVal.toFixed(2)),
+        supplier: supplierVal,
+        items: itemsVal
+      };
+      const updated = expenses[idx];
+      saveExpenses(false);
+      const syncRes = await syncExpenseToSupabase(updated);
+      closeEditExpenseModal();
+      renderExpensesHistory();
+      if (syncRes === true) {
+        alert('ההוצאה עודכנה וסונכרנה לענן בהצלחה.');
+      } else if (typeof syncRes === 'string') {
+        alert(`העריכה נשמרה מקומית, אך הסנכרון ל-Supabase נכשל:\n${syncRes}`);
+      }
+    }
+
     async function deleteExpense(expId) {
       expenses = expenses.filter(e => e.id !== expId);
       saveExpenses(false);
@@ -2071,7 +2184,10 @@
           <td class="p-2.5">${e.supplier || '—'}</td>
           <td class="p-2.5">${e.items}</td>
           <td class="p-2.5 font-bold text-rose-700 whitespace-nowrap">₪${Number(e.amount || 0).toFixed(2)}</td>
-          <td class="p-2.5"><button onclick="deleteExpense('${e.id}')" class="text-rose-600 hover:underline">מחק</button></td>
+          <td class="p-2.5 whitespace-nowrap">
+            <button onclick="openEditExpenseModal('${e.id}')" class="text-indigo-600 hover:underline ml-2">ערוך</button>
+            <button onclick="deleteExpense('${e.id}')" class="text-rose-600 hover:underline">מחק</button>
+          </td>
         </tr>
       `).join('');
     }
@@ -2094,7 +2210,35 @@
             document.head.appendChild(s);
           });
         }
-        const { data } = await window.Tesseract.recognize(file, 'heb+eng');
+        // Pre-process image (upscale + grayscale + high contrast) for better Hebrew OCR
+        const preprocessed = await new Promise((resolve) => {
+          const img = new Image();
+          const url = URL.createObjectURL(file);
+          img.onload = () => {
+            const scale = img.width < 1400 ? 2 : 1;
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const d = imgData.data;
+            for (let i = 0; i < d.length; i += 4) {
+              const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              const boosted = gray > 155 ? 255 : (gray < 110 ? 0 : (gray - 110) * (255 / 45));
+              d[i] = d[i + 1] = d[i + 2] = boosted;
+            }
+            ctx.putImageData(imgData, 0, 0);
+            URL.revokeObjectURL(url);
+            resolve(canvas);
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve(file);
+          };
+          img.src = url;
+        });
+        const { data } = await window.Tesseract.recognize(preprocessed, 'heb+eng');
         const text = (data?.text || '').trim();
         const ta = document.getElementById('exp-receipt-text');
         if (ta) ta.value = text;
