@@ -227,20 +227,29 @@
       </div>
       <!-- Customer Matches Summary Bar (shown when searching) -->
       <div id="customer-match-bar" class="hidden mb-4 bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 text-xs text-indigo-950"></div>
-      <!-- Summary KPI Strip -->
+      <!-- Summary KPI Strip (Clickable buttons) -->
       <div class="grid grid-cols-3 gap-3 mb-4">
-        <div class="bg-white p-3 rounded-xl border border-slate-200">
-          <div class="text-xs text-slate-500">הזמנות בתצוגה</div>
-          <div id="kpi-active" class="text-xl font-bold text-slate-900">0</div>
-        </div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200">
-          <div class="text-xs text-slate-500">סך יתרות פתוחות</div>
-          <div id="kpi-balance" class="text-xl font-bold text-rose-600">₪0</div>
-        </div>
-        <div class="bg-white p-3 rounded-xl border border-slate-200">
-          <div class="text-xs text-slate-500">חסרה תמונת יציאה</div>
-          <div id="kpi-photos" class="text-xl font-bold text-amber-600">0</div>
-        </div>
+        <button type="button" onclick="openKpiModal('active')" class="text-right bg-white hover:bg-slate-50 active:scale-[0.99] p-3 rounded-xl border border-slate-200 hover:border-slate-400 transition cursor-pointer shadow-sm">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs text-slate-500">הזמנות בתצוגה</span>
+            <span class="text-[10px] text-slate-400">פתח ↗</span>
+          </div>
+          <div id="kpi-active" class="text-xl font-bold text-slate-900 mt-0.5">0</div>
+        </button>
+        <button type="button" onclick="openKpiModal('balance')" class="text-right bg-white hover:bg-rose-50/50 active:scale-[0.99] p-3 rounded-xl border border-slate-200 hover:border-rose-300 transition cursor-pointer shadow-sm">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs text-slate-500">סך יתרות פתוחות</span>
+            <span class="text-[10px] text-rose-500">פתח ↗</span>
+          </div>
+          <div id="kpi-balance" class="text-xl font-bold text-rose-600 mt-0.5">₪0</div>
+        </button>
+        <button type="button" onclick="openKpiModal('photos')" class="text-right bg-white hover:bg-amber-50/50 active:scale-[0.99] p-3 rounded-xl border border-slate-200 hover:border-amber-300 transition cursor-pointer shadow-sm">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs text-slate-500">חסרה תמונת יציאה</span>
+            <span class="text-[10px] text-amber-600">פתח ↗</span>
+          </div>
+          <div id="kpi-photos" class="text-xl font-bold text-amber-600 mt-0.5">0</div>
+        </button>
       </div>
       <!-- Optional Date Filter in "All" Tab -->
       <div id="all-date-filter-bar" class="hidden mb-3 flex flex-wrap items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 text-xs">
@@ -254,6 +263,21 @@
   </div>
   <!-- Print Slip Container (Courier Label) -->
   <div id="print-slip"></div>
+  <!-- Modal: KPI Quick Drilldown -->
+  <div id="kpi-drilldown-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-xl my-auto">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 id="kpi-modal-title" class="text-lg font-bold text-slate-900">פירוט</h2>
+          <p id="kpi-modal-subtitle" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" onclick="closeKpiModal()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg">סגור</button>
+      </div>
+      <div id="kpi-modal-body" class="max-h-[60vh] overflow-y-auto space-y-2 text-xs"></div>
+      <div id="kpi-modal-footer" class="flex flex-wrap justify-end gap-2 mt-4 pt-3 border-t border-slate-100"></div>
+    </div>
+  </div>
+
   <!-- Modal: Create / Edit Order -->
   <div id="order-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl my-auto">
@@ -1590,6 +1614,86 @@
       return customerNorm.includes(nq) || recipientNorm.includes(nq) || itemsNorm.includes(nq) || idMatch || phoneMatch;
     }
 
+    let lastRenderedOrders = [];
+    let lastMissingPhotoOrders = [];
+    let lastUnpaidOrders = [];
+
+    function openKpiModal(kind) {
+      const modal = document.getElementById('kpi-drilldown-modal');
+      const titleEl = document.getElementById('kpi-modal-title');
+      const subEl = document.getElementById('kpi-modal-subtitle');
+      const bodyEl = document.getElementById('kpi-modal-body');
+      const footerEl = document.getElementById('kpi-modal-footer');
+      if (!modal || !titleEl || !subEl || !bodyEl || !footerEl) return;
+
+      if (kind === 'active') {
+        titleEl.innerText = 'הזמנות בתצוגה';
+        subEl.innerText = `${lastRenderedOrders.length} הזמנות מוצגות כרגע`;
+        bodyEl.innerHTML = lastRenderedOrders.length === 0
+          ? '<div class="p-6 text-center text-slate-500">אין הזמנות בתצוגה הנוכחית.</div>'
+          : lastRenderedOrders.map(o => `
+              <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/60">
+                <div>
+                  <div class="font-bold text-slate-900">#${o.id} · ${o.customer} <span class="text-slate-500 font-normal">(${formatDateHe(o.targetDate)} · ${o.time || '—'})</span></div>
+                  <div class="text-slate-600 mt-0.5">${o.items || ''}</div>
+                </div>
+                <div class="flex gap-1.5 shrink-0">
+                  <button type="button" onclick="closeKpiModal(); openEditModal(${o.id});" class="bg-white border border-slate-300 hover:bg-slate-100 px-2.5 py-1 rounded-lg font-medium">ערוך</button>
+                  <button type="button" onclick="closeKpiModal(); printCourierSlip(${o.id});" class="bg-slate-900 text-white hover:bg-slate-800 px-2.5 py-1 rounded-lg font-medium">הדפס</button>
+                </div>
+              </div>
+            `).join('');
+        footerEl.innerHTML = `<button type="button" onclick="closeKpiModal()" class="bg-slate-100 text-slate-700 px-4 py-1.5 rounded-lg text-xs font-medium">סגור</button>`;
+      } else if (kind === 'balance') {
+        const totalBal = lastUnpaidOrders.reduce((s, o) => s + Math.max(0, getBalance(o)), 0);
+        titleEl.innerText = 'יתרות פתוחות לגבייה';
+        subEl.innerText = `${lastUnpaidOrders.length} הזמנות · סה"כ ₪${totalBal.toLocaleString()}`;
+        bodyEl.innerHTML = lastUnpaidOrders.length === 0
+          ? '<div class="p-6 text-center text-emerald-700">אין יתרות פתוחות!</div>'
+          : lastUnpaidOrders.map(o => {
+              const bal = Math.max(0, getBalance(o));
+              return `
+                <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-rose-200 bg-rose-50/40">
+                  <div>
+                    <div class="font-bold text-slate-900">#${o.id} · ${o.customer} <span class="text-rose-700">יתרה: ₪${bal}</span></div>
+                    <div class="text-slate-600 mt-0.5">${formatDateHe(o.targetDate)} · סה"כ הזמנה: ₪${o.total}</div>
+                  </div>
+                  <button type="button" onclick="closeKpiModal(); openPaymentModal(${o.id});" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-medium shrink-0">+ רשום תשלום</button>
+                </div>
+              `;
+            }).join('');
+        footerEl.innerHTML = `
+          <button type="button" onclick="closeKpiModal(); openPaymentsSummaryModal();" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3.5 py-1.5 rounded-lg text-xs font-medium">פתח פירוט תשלומים מלא</button>
+          <button type="button" onclick="closeKpiModal(); switchTab('unpaid');" class="bg-slate-900 text-white px-3.5 py-1.5 rounded-lg text-xs font-medium">עבור ללשונית ממתינים לגבייה</button>
+        `;
+      } else if (kind === 'photos') {
+        titleEl.innerText = 'הזמנות שחסרה להן תמונת יציאה';
+        subEl.innerText = `${lastMissingPhotoOrders.length} הזמנות בתצוגה הנוכחית`;
+        bodyEl.innerHTML = lastMissingPhotoOrders.length === 0
+          ? '<div class="p-6 text-center text-emerald-700">לכל ההזמנות בתצוגה קיימת תמונת יציאה!</div>'
+          : lastMissingPhotoOrders.map(o => `
+              <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-amber-200 bg-amber-50/50">
+                <div>
+                  <div class="font-bold text-slate-900">#${o.id} · ${o.customer} <span class="text-slate-500 font-normal">(${formatDateHe(o.targetDate)} · ${o.time || '—'})</span></div>
+                  <div class="text-slate-600 mt-0.5">${o.items || ''}</div>
+                </div>
+                <div class="flex gap-1.5 shrink-0">
+                  <label class="bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">
+                    📷 צלם / העלה
+                    <input type="file" accept="image/*" capture="environment" class="hidden" onchange="closeKpiModal(); handlePhotoUpload(${o.id}, event);" />
+                  </label>
+                </div>
+              </div>
+            `).join('');
+        footerEl.innerHTML = `<button type="button" onclick="closeKpiModal()" class="bg-slate-100 text-slate-700 px-4 py-1.5 rounded-lg text-xs font-medium">סגור</button>`;
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeKpiModal() {
+      document.getElementById('kpi-drilldown-modal')?.classList.add('hidden');
+    }
+
     function render() {
       const todayIso = getLocalDateIso(0);
       const tomorrowIso = getLocalDateIso(1);
@@ -1652,6 +1756,9 @@
       }
       const missingPhotos = list.filter(o => !o.photoUrl && o.status !== 'new');
       const totalBalance = unpaidOrders.reduce((s, o) => s + Math.max(0, getBalance(o)), 0);
+      lastRenderedOrders = list;
+      lastMissingPhotoOrders = missingPhotos;
+      lastUnpaidOrders = unpaidOrders;
       document.getElementById('count-today').innerText = todayOrders.length;
       document.getElementById('count-tomorrow').innerText = tomorrowOrders.length;
       document.getElementById('count-unpaid').innerText = unpaidOrders.length;
